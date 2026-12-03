@@ -5,7 +5,10 @@ import { STORAGE_KEYS } from '../config.js';
 
 function readLocalSettings() {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEYS.settings) || '{}');
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.settings) || '{}');
+    // Migração: o valor antigo de reduceMotion vinha do sistema operacional, não de uma escolha do jogador.
+    if (!saved.motionPrefSet) delete saved.reduceMotion;
+    return saved;
   } catch {
     return {};
   }
@@ -28,7 +31,8 @@ export async function bootstrap() {
 export async function refreshProfile() {
   const backend = getBackend();
   const profile = await backend.loadProfile();
-  const remote = (await backend.getSettings?.()) || {};
+  const remote = { ...((await backend.getSettings?.()) || {}) };
+  if (!remote.motionPrefSet) delete remote.reduceMotion;
   const settings = { ...store.state.settings, ...remote };
   store.set({ profile, user: { id: profile.id, email: profile.email }, settings });
   applySettingsToDom(settings);
@@ -61,6 +65,7 @@ export async function saveAvatar(avatar) {
 /** Atualiza configurações (persistência imediata local + best-effort no backend). */
 export function updateSettings(patch) {
   const settings = { ...store.state.settings, ...patch };
+  if ('reduceMotion' in patch) settings.motionPrefSet = true;
   store.set({ settings });
   applySettingsToDom(settings);
   try { localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(settings)); } catch { /* ignora */ }

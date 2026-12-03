@@ -1,12 +1,9 @@
 // Estado global mínimo, observável. Sem dependências.
 
-const reduceMotionDefault =
-  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 export const DEFAULT_SETTINGS = {
   sound: true,
   music: false,
-  reduceMotion: reduceMotionDefault,
+  reduceMotion: false, // só liga se o jogador escolher em Configurações (não herda mais do sistema)
 };
 
 const state = {
