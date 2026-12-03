@@ -1,0 +1,108 @@
+# ENEM WORLD — *Estude. Jogue. Evolua.*
+
+Simulados do ENEM dentro de um mundo virtual 2D social: você cria um personagem, anda pela escola, entra nas salas
+(Matemática, Humanas, Linguagens, Laboratório, Biblioteca, Arena…), interage com objetos e NPCs e responde questões
+para ganhar XP, moedas e conquistas. Sem dependências em tempo de execução, sem bundler, sem imagens: todo o
+pixel-art é desenhado proceduralmente em canvas.
+
+> Identidade própria (logo, paleta, tipografia, sprites). Nada de Habbo: personagens, mapas e UI são originais.
+
+## Como rodar
+
+```bash
+node scripts/serve.mjs        # http://localhost:5173  (PORT=... para mudar)
+npm test                      # 13 testes de regras de negócio (node:test)
+npm run check                 # verificação de sintaxe de todos os módulos
+npm run seed                  # gera supabase/seed.sql a partir de src/data/questions.js
+```
+
+Sem configuração, roda em **modo local** (dados no `localStorage`, jogadores "demo" no ranking).
+Com Supabase configurado, vira **modo online** (Auth + Postgres); a interface é a mesma.
+
+## Controles
+WASD/setas · clique para andar · **E** interage · celular: joystick + botão de ação · menu ☰ (Destinos, Atividades,
+Som, Configurações). Na prova: A–E/1–5 escolhem, ←/→ navegam, M marca, Enter responde/avança.
+
+## Estrutura
+
+```
+index.html
+src/
+  config.js            regras ajustáveis (XP, tempos, Supabase)
+  main.js · router.js  rotas por hash, lazy loading das páginas
+  store.js             estado observável (usuário, perfil, configurações)
+  pages/               home, auth, create, world, quiz, profile, ranking, bank
+  components/          dom, ui (modal/toast), avatar-view, joystick, dialog (NPC), quiz-setup, settings, backdrop
+  game/                engine (loop, câmera, render), entities, input, collision, pathfinding, tiles, objects,
+                       avatar-renderer, actions (sistema reutilizável de ações dos objetos)
+  data/                questions, areas, levels, achievements, avatar-parts, npcs, world-map
+  services/            backend (interface) → local-backend | supabase-backend; session, progress,
+                       quiz-session, quiz-flow, sfx, presence (stub p/ multiplayer)
+  utils/               format, rng, progression, stats, question-filter
+  styles/              base.css, game.css, pages.css
+supabase/schema.sql    tabelas, RLS, RPCs; supabase/seed.sql (gerado)
+scripts/               serve, check-syntax, generate-seed
+tests/core.test.mjs
+dev/                   prévias de sprites e mundo (ferramentas de desenvolvimento)
+```
+
+## Decisões de arquitetura
+- **Dois backends, um contrato.** `LocalBackend` e `SupabaseBackend` expõem os mesmos métodos; a UI nunca sabe qual usa.
+- **Correção no servidor.** No modo Supabase o navegador nunca recebe o gabarito (`question_keys` sem acesso); XP é
+  calculado por funções `security definer` (`record_answer`, `record_simulado`). Colunas de pontuação não são graváveis pelo cliente.
+- **Honestidade das questões.** Campo `tipo` = `oficial` | `treino`; a UI sempre mostra "Questão oficial · ano" ou
+  "Questão criada para treinamento". As 32 questões embutidas são de treino (fallback offline); as **oficiais vêm da API do ENEM** (seção abaixo) e exigem ano e fonte (constraint no banco).
+- **Ações de objetos** são dados + um registro (`registerAction`): novo objeto interativo = uma linha em `world-map.js`.
+- **Multiplayer-ready.** `presence.js` define a interface; o motor já aceita `upsertRemote/removeRemote`.
+- **Sem compras com dinheiro real.** Moedas só se ganham estudando.
+
+## Regras de recompensa
+10 XP + 2 moedas por questão; +15 XP/+3 por acerto; simulado concluído com ≥ 5 respostas novas no dia: +50 XP/+25.
+Uma recompensa por questão por dia (anti-farm). Nível deriva só do XP (0/100/300/700/1500/3000/6000/10000).
+
+## Questões oficiais do ENEM (API)
+O jogo usa por padrão **questões reais do ENEM**, sorteadas aleatoriamente da API pública [enem.dev](https://enem.dev)
+(dados do Inep). Em cada treino/simulado, `src/services/enem-api.js` sorteia uma prova (ano) e uma janela de questões
+(da área pedida, ou das 4 áreas no modo ENEM), descarta as inutilizáveis (anuladas, sem gabarito, alternativas só com
+imagem) e guarda até 240 no navegador (`question-store.js`) para uso offline. Cada questão vem rotulada
+"Questão oficial · ano" com a fonte. Se a API estiver fora do ar, o jogo avisa e usa as questões de treino.
+- Configuração: `ENEM_API` em `src/config.js` (`enabled`, `baseUrl`, `pageSize`, `cacheMax`).
+- **Modo Supabase:** o navegador não recebe gabarito, então importe as questões para o banco:
+  `npm run import:enem -- --years 2023,2022` (gera `supabase/seed-enem.sql`; rode o SQL no Supabase).
+- A API não informa dificuldade nem assunto: ficam "Não classificada" e a matéria é a disciplina (ex.: "Ciências da Natureza").
+  Questões comentadas (explicação) não existem na fonte; o jogo mostra só o gabarito oficial.
+
+## Sala de Redação
+Nova sala no mapa (ala leste do pátio, com o Prof. Caio) e página `/essay`:
+- **Tema:** 11 temas de redações anteriores do ENEM (2014–2024, confira no portal do Inep) + 4 de treino, rotulados; sorteio ou escolha.
+- **Escrever ou enviar arquivo:** `.docx` (leitor ZIP próprio, sem dependências), `.pdf` (pdf.js carregado sob demanda do cdnjs; PDF escaneado/imagem não tem texto) e `.txt`. Rascunho salvo automaticamente.
+- **Correção gramatical:** [LanguageTool](https://languagetool.org) (API pública, `pt-BR`, ~20 req/min). Configuração em `GRAMMAR_API` (`src/config.js`);
+  dá para apontar para uma instância própria. O texto é enviado a esse serviço — o aviso aparece na tela.
+- **Resultado:** texto marcado, sugestões com botão "aplicar", estimativa da **Competência 1** (0–200, pela densidade de erros) e
+  indicadores de estrutura (linhas, parágrafos, conectivos, proposta de intervenção). **Não é a nota oficial**: as outras
+  4 competências exigem avaliação humana, e a tela avisa isso.
+- **Recompensa:** +40 XP/+10 moedas, 1×/dia, com 120+ palavras; conquista "Pena Afiada". No Supabase: tabela `essays` e RPC `record_essay`.
+
+## Ligando o Supabase
+1. Crie um projeto; no SQL Editor rode `supabase/schema.sql` e depois `supabase/seed.sql` (`npm run seed` para regerar).
+2. Em *Authentication → URL Configuration*, adicione a URL do site (usada na recuperação de senha).
+3. Preencha `SUPABASE.url` e `SUPABASE.anonKey` em `src/config.js` (a anon key é pública; a proteção é a RLS).
+4. Para virar admin: `update profiles set role='admin' where username='seu_nome';` (painel admin ainda não existe).
+
+## Acessibilidade e desempenho
+Skip link, região ARIA live, modais com foco preso, alternativas textuais ao canvas (Destinos/Atividades),
+opção "reduzir movimento" (+ `prefers-reduced-motion`), som opcional. Páginas carregadas sob demanda,
+fundo do mapa pré-renderizado, sprites em cache.
+
+## Relatório da etapa (MVP)
+**Feito:** home animada; cadastro/login/recuperação; criador de personagem em tempo real; mundo com 9 áreas, colisão,
+pathfinding, click-to-move, NPCs, objetos interativos; treino, simulado e modo ENEM com cronômetro, gabarito e tela de
+resultado; XP/níveis/moedas/sequência; conquistas; perfil com radar por área e recomendação "ESTUDAR AGORA"; ranking
+semanal/mensal/geral; banco de questões com filtros; backend duplo e schema SQL completo.
+
+**Falta / próximas etapas:** loja e quarto personalizável (tabelas prontas), desafio diário, painel admin e importador
+de questões, mais conquistas, multiplayer/chat (Supabase Realtime via `presence.js`), banco com questões oficiais
+(com fonte e ano verificados), mais sprites de roupa, testes E2E automatizados, imagens nas questões (Storage).
+
+**Limitações conhecidas:** modo local não é seguro contra trapaça (o gabarito está no bundle) — use Supabase em produção;
+`schema.sql` foi escrito mas ainda **não foi executado contra um Postgres real** nesta sessão (sem rede).

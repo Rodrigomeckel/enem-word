@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Sprites — ENEM WORLD (dev)</title>
+<style>body{background:#2a2550;color:#fff;font:12px monospace;margin:12px}.row{display:flex;gap:6px;align-items:flex-end;margin-bottom:10px;flex-wrap:wrap}canvas{image-rendering:pixelated;background:#3d3680;border-radius:4px}</style>
+<div id="out"></div>
+<script type="module">
+import { drawAvatarTo } from '../src/game/avatar-renderer.js';
+import { NPCS } from '../src/data/npcs.js';
+import { randomAvatar } from '../src/data/avatar-parts.js';
+import { mulberry32 } from '../src/utils/rng.js';
+const out = document.getElementById('out');
+const add = (av, opts, label, scale=4) => { const c = document.createElement('canvas'); c.title = label; drawAvatarTo(c, av, opts, scale); return c; };
+const row = (title) => { const d = document.createElement('div'); d.className='row'; const t=document.createElement('div'); t.textContent=title; t.style.width='90px'; d.append(t); out.append(d); return d; };
+const base = randomAvatar(mulberry32(7));
+let r = row('dirs/walk');
+for (const dir of ['down','up','left','right']) for (const f of [0,1,2,3]) r.append(add(base,{dir,frame:f,pose:'walk'},dir+f));
+r = row('poses');
+for (const p of ['idle','interact','cheer','sad','study']) for (const f of [0,1]) r.append(add({...base,accessories:['oculos']},{dir:'down',frame:f,pose:p},p,7));
+for (const p of ['interact','cheer','study']) r.append(add(base,{dir:'right',frame:0,pose:p},p));
+for (const [k,n] of Object.entries(NPCS)) { r = row(k); for (const dir of ['down','up','right']) r.append(add(n.avatar,{dir,frame:0,pose:'idle'},k)); }
+r = row('random');
+for (let i=0;i<24;i++) r.append(add(randomAvatar(mulberry32(i*13+1)),{dir:['down','right','up'][i%3],frame:0,pose:'idle'},'r'+i));
+window.__done = true;
+</script>

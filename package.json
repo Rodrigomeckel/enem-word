@@ -1,0 +1,17 @@
+{
+  "name": "enem-world",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Mundo virtual 2D de estudos para o ENEM (MVP).",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node scripts/check-syntax.mjs",
+    "seed": "node scripts/generate-seed.mjs",
+    "import:enem": "node scripts/import-enem.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

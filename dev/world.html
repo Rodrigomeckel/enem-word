@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Mundo — ENEM WORLD (dev)</title>
+<style>html,body{margin:0;height:100%;background:#17133a}canvas{width:100vw;height:100vh;display:block}</style>
+<canvas id="c" tabindex="0"></canvas>
+<script type="module">
+import { GameEngine } from '../src/game/engine.js';
+import { DEFAULT_AVATAR } from '../src/data/avatar-parts.js';
+const log = [];
+const e = new GameEngine(document.getElementById('c'), { avatar: { ...DEFAULT_AVATAR, accessories: ['mochila'] }, name: 'Você', onInteract: (t) => log.push(`interact:${t.id}:${t.action?.id || t.npc}`) });
+window.engine = e; window.log = log;
+e.on('room', (r) => log.push('room:' + (r?.id ?? 'null')));
+e.on('prompt', (t) => log.push('prompt:' + (t?.id ?? 'null')));
+e.start();
+window.__done = true;
+</script>
