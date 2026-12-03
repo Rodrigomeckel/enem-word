@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#101A3A">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Figtree:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="auth/login.css">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
 <script>
@@ -271,6 +272,117 @@ body[data-view]:not([data-view="landing"]):not([data-view="simulado"]) #pomo{dis
   <button id="pomoFab" onclick="togglePomo()" class="pomo-fab" aria-label="Pomodoro">⏱ <span id="pomoFabT">Foco</span></button>
 </div>
 
+<!-- ============ LOGIN ============ -->
+<div id="view-login" class="view" data-screen="home" aria-label="Entrar no ENEM Master">
+  <div class="lg-hero">
+    <button type="button" class="lg-theme" id="lgTheme" aria-label="Alternar tema claro e escuro">🌙</button>
+    <svg class="lg-deco dots" viewBox="0 0 64 64" fill="currentColor" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="24" cy="6" r="3"/><circle cx="42" cy="6" r="3"/><circle cx="6" cy="24" r="3"/><circle cx="24" cy="24" r="3"/><circle cx="42" cy="24" r="3"/><circle cx="6" cy="42" r="3"/><circle cx="24" cy="42" r="3"/><circle cx="42" cy="42" r="3"/></svg>
+    <svg class="lg-deco x1" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l24 24M29 5L5 29"/></svg>
+    <svg class="lg-deco x2" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l24 24M29 5L5 29"/></svg>
+    <svg class="lg-deco ring" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><circle cx="28" cy="28" r="25"/></svg>
+    <svg class="lg-deco ring2" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><circle cx="17" cy="17" r="14"/></svg>
+    <svg class="lg-deco spark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0c.8 6.2 5.8 11.2 12 12-6.2.8-11.2 5.8-12 12-.8-6.2-5.8-11.2-12-12C6.200 11.200 11.200 6.200 12 0z"/></svg>
+    <img class="lg-logo l-light" src="assets/logo-light.png" width="631" height="172" alt="ENEM Master — Simulados, domingo de prova">
+    <img class="lg-logo l-dark" src="assets/logo-dark.png" width="627" height="168" alt="" aria-hidden="true">
+  </div>
+
+  <div class="lg-panel">
+    <span class="lg-grab" aria-hidden="true"></span>
+    <div class="lg-panel-inner">
+
+      <!-- ===== LOGIN ===== -->
+      <section class="lg-s" data-s="home">
+        <div class="lg-head">
+          <h1 class="lg-title">Fazer login</h1>
+          <p class="lg-sub">Bem-vindo de volta! Continue de onde parou.</p>
+        </div>
+        <div class="lg-stack">
+          <button type="button" class="lg-btn" id="lgToggleForm" aria-expanded="false" aria-controls="lgFormAcc">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/></svg>
+            Entrar com usuário e senha
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+
+          <div class="lg-acc" id="lgFormAcc"><div>
+            <form class="lg-acc-in" id="lgLoginForm" novalidate>
+              <div class="lg-msg" id="lgMsgLogin" role="alert"></div>
+              <div class="lg-card lg-fields">
+                <label class="lg-field"><input id="lgUser" type="text" placeholder=" " autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120"><span>Usuário</span></label>
+                <label class="lg-field"><input id="lgPass" type="password" placeholder=" " autocomplete="current-password" maxlength="72"><span>Senha</span>
+                  <button type="button" class="lg-eye" data-eye aria-label="Mostrar senha"></button></label>
+              </div>
+              <div class="lg-row">
+                <label class="lg-check"><input type="checkbox" id="lgRemember" checked><i><svg viewBox="0 0 24 24" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.500 4.500L19 7.500"/></svg></i>Lembrar-me</label>
+              </div>
+              <button type="submit" class="lg-btn primary" id="lgLoginBtn">Entrar</button>
+            </form>
+          </div></div>
+
+          <button type="button" class="lg-btn" id="lgGoSignup">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="8" r="4"/><path d="M2.500 20c0-3.800 3.300-6 7.500-6 1.600 0 3 .3 4.200.9M18 14v6M15 17h6"/></svg>
+            Criar conta
+          </button>
+        </div>
+
+        <div class="lg-or">ou continue com</div>
+        <button type="button" class="lg-btn" id="lgGoogle">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.500c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z"/><path fill="#4285F4" d="M46.980 24.550c0-1.570-.15-3.090-.38-4.550H24v9.020h12.940c-.58 2.960-2.260 5.480-4.780 7.180l7.730 6c4.510-4.180 7.090-10.360 7.090-17.650z"/><path fill="#FBBC05" d="M10.530 28.590c-.48-1.450-.76-2.990-.76-4.590s.27-3.140.76-4.590l-7.980-6.190C.92 16.460 0 20.120 0 24c0 3.880.92 7.540 2.560 10.780l7.970-6.190z"/><path fill="#34A853" d="M24 48c6.480 0 11.930-2.130 15.890-5.810l-7.730-6c-2.150 1.450-4.920 2.300-8.160 2.300-6.260 0-11.570-4.220-13.470-9.910l-7.980 6.190C6.510 42.620 14.620 48 24 48z"/></svg>
+          Continuar com Google
+        </button>
+        <div class="lg-msg" id="lgMsgHome" role="alert" style="margin:14px 0 0"></div>
+        <button type="button" class="lg-link mute lg-back-home" id="lgBackLanding">← Voltar ao início</button>
+      </section>
+
+      <!-- ===== CRIAR CONTA (2 etapas) ===== -->
+      <section class="lg-s" data-s="signup">
+        <div class="lg-top">
+          <button type="button" class="lg-back" id="lgSignupBack" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button>
+        </div>
+        <h1 class="lg-big">Crie sua<br>conta</h1>
+        <p class="lg-sub">Basta preencher esses dados e você estará conosco.</p>
+        <form id="lgSignupForm" novalidate>
+          <h2 class="lg-step">Quem é você?</h2>
+          <div class="lg-card lg-fields">
+            <label class="lg-field"><input id="lgName" type="text" placeholder=" " autocomplete="name" maxlength="60"><span>Nome</span></label>
+            <label class="lg-field"><input id="lgNick" type="text" placeholder=" " autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20"><span>Username</span></label>
+            <label class="lg-field"><input id="lgNewPass" type="password" placeholder=" " autocomplete="new-password" maxlength="72"><span>Senha</span>
+              <button type="button" class="lg-eye" data-eye aria-label="Mostrar senha"></button></label>
+          </div>
+          <p class="lg-hint" id="lgNickHint">3 a 20 caracteres: letras, números e _</p>
+          <p class="lg-hint">Senha com no mínimo 6 caracteres.</p>
+          <div class="lg-msg" id="lgMsgSignup" role="alert" style="margin-top:14px"></div>
+          <div class="lg-foot"><button type="submit" class="lg-btn primary" id="lgFinish" disabled>Concluir cadastro</button></div>
+        </form>
+      </section>
+
+      <!-- ===== NOVA SENHA (volta do e-mail) ===== -->
+      <section class="lg-s" data-s="recovery">
+        <h1 class="lg-big" style="margin-top:44px">Nova<br>senha</h1>
+        <p class="lg-sub">Escolha uma nova senha para a sua conta.</p>
+        <form id="lgRecoveryForm" novalidate>
+          <div class="lg-step" style="margin:30px 0 0"></div>
+          <div class="lg-msg" id="lgMsgRecovery" role="alert"></div>
+          <div class="lg-card lg-fields"><label class="lg-field"><input id="lgRecPass" type="password" placeholder=" " autocomplete="new-password" maxlength="72"><span>Nova senha</span>
+            <button type="button" class="lg-eye" data-eye aria-label="Mostrar senha"></button></label></div>
+          <p class="lg-hint">Mínimo de 6 caracteres.</p>
+          <div class="lg-foot"><button type="submit" class="lg-btn primary" id="lgRecBtn">Salvar senha</button></div>
+        </form>
+      </section>
+
+      <!-- ===== CONFIRA SEU E-MAIL ===== -->
+      <section class="lg-s" data-s="done">
+        <div class="lg-done">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3.500 7.500l8.500 6 8.500-6"/></svg></div>
+          <h1 class="lg-title" id="lgDoneTitle">Confira seu e-mail</h1>
+          <p class="lg-sub" id="lgDoneText"></p>
+          <div class="lg-foot"><button type="button" class="lg-btn primary" data-back-home>Voltar ao login</button></div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
 <!-- ============ LANDING ============ -->
 <div id="view-landing" class="view active">
   <header class="sticky top-0 z-40 border-b-2 border-ink dark:border-ink-600 bg-paper/90 dark:bg-ink-900/90 backdrop-blur">
@@ -334,7 +446,8 @@ body[data-view]:not([data-view="landing"]):not([data-view="simulado"]) #pomo{dis
       </div>
       <nav id="sidebarNav" class="flex flex-col gap-1 text-sm font-semibold"></nav>
       <div class="mt-auto pt-4 dotted-rule">
-        <button onclick="enterApp('landing')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-ink/5 dark:hover:bg-white/5 text-sm opacity-70">← Sair para a home</button>
+        <button onclick="enterApp('landing')" class="w-full text-left px-3 py-2 rounded-lg hover:bg-ink/5 dark:hover:bg-white/5 text-sm opacity-70">← Voltar para a home</button>
+        <button onclick="authLogout()" id="logoutBtn" class="w-full text-left px-3 py-2 rounded-lg hover:bg-ink/5 dark:hover:bg-white/5 text-sm opacity-70">⎋ Sair da conta</button>
       </div>
     </aside>
 
@@ -1088,7 +1201,7 @@ function exportPdf(){
       <style>body{font-family:sans-serif;padding:40px;} h1{color:#101A3A} table{width:100%;border-collapse:collapse;margin-top:20px} td,th{border:1px solid #ccc;padding:8px;text-align:left;font-size:14px}</style>
       </head><body>
       <h1>ENEM Master — Relatório de Desempenho</h1>
-      <p>Estudante: ${state.name||'João Victor'} · Nível ${state.level} · ${state.xp} XP</p>
+      <p>Estudante: ${state.name||'Estudante'} · Nível ${state.level} · ${state.xp} XP</p>
       <table>
         <tr><th>Métrica</th><th>Valor</th></tr>
         <tr><td>Questões resolvidas</td><td>${state.totalAnswered}</td></tr>
@@ -1955,7 +2068,7 @@ hook('corrigirRedacao', function(o){
 });
 
 function applyName(){
-  const nm = state.name || 'João Victor', first = nm.split(' ')[0];
+  const nm = state.name || 'Estudante', first = nm.split(' ')[0];
   const ini = nm.split(/\s+/).filter(Boolean).slice(0,2).map(w => w[0].toUpperCase()).join('');
   const av = $('.avatar'); if(av) av.textContent = ini;
   const tb = $('#view-app header [title="Perfil"]'); if(tb) tb.textContent = ini;
@@ -1964,7 +2077,7 @@ function applyName(){
   const dh = $('#view-dashboard h1'); if(dh) dh.textContent = `Olá, ${first}. Bora treinar?`;
 }
 function editProfile(){
-  const n = prompt('Seu nome:', state.name || 'João Victor'); if(n===null) return;
+  const n = prompt('Seu nome:', state.name || 'Estudante'); if(n===null) return;
   const g = prompt('Sua meta (ex.: aprovação em Medicina):', state.goalText || 'aprovação em Medicina');
   if(n.trim()) state.name = n.trim().slice(0,40);
   if(g!==null && g.trim()) state.goalText = g.trim().slice(0,60);
@@ -2063,5 +2176,7 @@ function v2init(){
 try{ v2init(); }catch(err){ console.error('Erro na camada v2:', err); }
 
 </script>
+<script src="assets/vendor/supabase.js"></script>
+<script src="auth/login.js"></script>
 </body>
 </html>

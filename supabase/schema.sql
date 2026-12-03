@@ -12,6 +12,7 @@ language sql stable as $$ select (now() at time zone 'America/Sao_Paulo')::date 
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   username text not null unique check (username ~ '^[A-Za-z0-9_]{3,20}$'),
+  nome text,
   avatar jsonb not null default '{}'::jsonb,
   xp integer not null default 0 check (xp >= 0),
   coins integer not null default 0 check (coins >= 0),
@@ -25,6 +26,9 @@ create table if not exists public.profiles (
   role text not null default 'student' check (role in ('student','admin')),
   created_at timestamptz not null default now()
 );
+
+-- usuário único sem diferenciar maiúsculas
+create unique index if not exists profiles_username_lower_idx on public.profiles (lower(username));
 
 create table if not exists public.user_settings (
   user_id uuid primary key references public.profiles(id) on delete cascade,
@@ -187,17 +191,58 @@ create table if not exists public.user_progress (
   primary key (user_id, chave)
 );
 
--- ───────── novo usuário → perfil ─────────
+-- ───────── novo usuário → cria o perfil automaticamente ─────────
+-- Cadastro pelo site: usa o username/nome escolhidos.
+-- Login com Google: gera um username a partir do e-mail (ex.: joao.silva@x.com → joaosilva) e usa o nome da conta Google.
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare uname text := coalesce(new.raw_user_meta_data->>'username', 'jogador_' || substr(new.id::text, 1, 6));
+declare
+  meta jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
+  v_nome text := nullif(btrim(coalesce(meta->>'nome', meta->>'full_name', meta->>'name', '')), '');
+  v_user text := nullif(btrim(coalesce(meta->>'username', '')), '');
+  v_base text;
+  v_tries int := 0;
 begin
-  insert into public.profiles (id, username) values (new.id, uname);
+  if v_user is not null then
+    if v_user !~ '^[A-Za-z0-9_]{3,20}$' then raise exception 'username_invalido'; end if;
+    if exists (select 1 from public.profiles where lower(username) = lower(v_user)) then raise exception 'username_em_uso'; end if;
+  else
+    v_base := left(regexp_replace(lower(split_part(coalesce(new.email, ''), '@', 1)), '[^a-z0-9_]', '', 'g'), 14);
+    if length(v_base) < 3 then v_base := 'aluno'; end if;
+    v_user := v_base;
+    while exists (select 1 from public.profiles where lower(username) = v_user) and v_tries < 30 loop
+      v_tries := v_tries + 1;
+      v_user := v_base || (1000 + floor(random() * 9000))::int;
+    end loop;
+  end if;
+  insert into public.profiles (id, username, nome) values (new.id, v_user, coalesce(v_nome, v_user));
   return new;
 end $$;
+
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- ───────── funções usadas pela tela de login ─────────
+-- "esse usuário está livre?" (cadastro, em tempo real)
+create or replace function public.username_available(p_username text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(p_username, '') ~ '^[A-Za-z0-9_]{3,20}$'
+     and not exists (select 1 from public.profiles where lower(username) = lower(p_username))
+$$;
+
+-- login por usuário: devolve o e-mail da conta (o interno, ou o do Google). O Supabase Auth autentica por e-mail
+create or replace function public.email_for_username(p_username text) returns text
+language sql stable security definer set search_path = public, auth as $$
+  select u.email::text from public.profiles p join auth.users u on u.id = p.id
+  where lower(p.username) = lower(btrim(p_username)) limit 1
+$$;
+
+revoke all on function public.username_available(text) from public;
+revoke all on function public.email_for_username(text) from public;
+grant execute on function public.username_available(text) to anon, authenticated;
+grant execute on function public.email_for_username(text) to anon, authenticated;
+
 
 -- ───────── núcleo de pontuação ─────────
 -- Aplica uma resposta ao perfil. Devolve (correct, rewarded, xp, coins, resposta, explicacao).
@@ -364,11 +409,13 @@ alter table public.room_items enable row level security;
 alter table public.daily_challenges enable row level security;
 alter table public.user_progress enable row level security;
 
+drop policy if exists "perfil: dono lê" on public.profiles;
 create policy "perfil: dono lê" on public.profiles for select using (auth.uid() = id);
 -- o dono só altera o avatar (colunas de pontuação são protegidas por GRANT abaixo)
+drop policy if exists "perfil: dono edita" on public.profiles;
 create policy "perfil: dono edita" on public.profiles for update using (auth.uid() = id) with check (auth.uid() = id);
 revoke update on public.profiles from authenticated, anon;
-grant update (avatar) on public.profiles to authenticated;
+grant update (avatar, nome) on public.profiles to authenticated;
 
 create policy "settings: dono" on public.user_settings for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "stats: dono lê" on public.user_stats for select using (auth.uid() = user_id);

@@ -89,6 +89,19 @@ Nova sala no mapa (ala leste do pátio, com o Prof. Caio) e página `/essay`:
 3. Preencha `SUPABASE.url` e `SUPABASE.anonKey` em `src/config.js` (a anon key é pública; a proteção é a RLS).
 4. Para virar admin: `update profiles set role='admin' where username='seu_nome';` (painel admin ainda não existe).
 
+## Login do ENEM Master (`index.html`) — Supabase "Enem-master"
+Tela de login clean (tema claro/escuro, logos em `assets/`): **Entrar com usuário e senha**, **Criar conta** (uma etapa: nome, username e senha, sem e-mail),
+**Continuar com Google**. Não há recuperação de senha por e-mail. O app só abre com sessão; a landing continua pública.
+- Código: markup no próprio `index.html` (`#view-login`), `auth/login.css`, `auth/login.js`; SDK local em `assets/vendor/supabase.js`.
+- Projeto: URL e chave *publishable* ficam no topo de `auth/login.js` (a chave é pública; quem protege os dados é a RLS).
+- **Passo a passo no Supabase** (uma vez):
+  1. *SQL Editor* → cole e rode `supabase/01-login.sql` (cria `profiles`, gatilho de novo usuário, funções `username_available`/`email_for_username` e RLS). Pode rodar de novo sem problema; é compatível com `schema.sql`.
+  2. *Authentication → URL Configuration*: coloque a URL do site em **Site URL** e em **Redirect URLs** (e `http://localhost:5173` para testar).
+  3. *Authentication → Sign In / Providers → Google*: ative e preencha Client ID/Secret (Google Cloud Console → credenciais OAuth; lá, em "URIs de redirecionamento autorizados", use `https://tklnuxmyirzsybladkoc.supabase.co/auth/v1/callback`).
+  4. *Authentication → Sign In / Providers → Email*: **desligue "Confirm email"** — o cadastro não usa e-mail real (cada conta recebe um e-mail interno `usuario@enemmaster.app`, que nunca recebe mensagens), então não há limite de envio.
+- Login por usuário: a função `email_for_username` devolve o e-mail da conta (o Supabase autentica por e-mail). Contas Google ganham um usuário gerado a partir do e-mail.
+- O progresso (XP, simulados) ainda fica no `localStorage` do navegador; passar isso para o banco é a próxima etapa.
+
 ## Acessibilidade e desempenho
 Skip link, região ARIA live, modais com foco preso, alternativas textuais ao canvas (Destinos/Atividades),
 opção "reduzir movimento" (+ `prefers-reduced-motion`), som opcional. Páginas carregadas sob demanda,

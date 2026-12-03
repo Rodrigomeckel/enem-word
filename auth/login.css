@@ -1,0 +1,237 @@
+/* ENEM Master — tela de login (clean).
+   Escopo: tudo dentro de #view-login. Tema segue a classe .dark do <html>. */
+
+#view-login{
+  --lg-hero:#F5F1E6;      /* mesmo fundo do logo claro */
+  --lg-sheet:#FFFFFF;
+  --lg-card:#F6F4EE;
+  --lg-card-2:#FFFFFF;
+  --lg-ink:#101A3A;
+  --lg-mute:#6A7190;
+  --lg-line:rgba(16,26,58,.10);
+  --lg-accent:#2F4BDB;
+  --lg-accent-ink:#fff;
+  --lg-link:#2F4BDB;
+  --lg-gold:#FFE45C;
+  --lg-bad:#D6393F;
+  --lg-ok:#1F9D55;
+  --lg-shadow:0 -10px 40px -18px rgba(16,26,58,.28);
+}
+.dark #view-login{
+  --lg-hero:#0A1020;      /* mesmo fundo do logo escuro */
+  --lg-sheet:#121A33;
+  --lg-card:#18224A;
+  --lg-card-2:#18224A;
+  --lg-ink:#F1EEE4;
+  --lg-mute:#9AA3C7;
+  --lg-line:rgba(241,238,228,.12);
+  --lg-accent:#4D68F5;
+  --lg-link:#93A5FF;
+  --lg-bad:#FF7A80;
+  --lg-ok:#4CC98A;
+  --lg-shadow:0 -10px 40px -18px rgba(0,0,0,.7);
+}
+
+/* o app usa .view{display:none}; aqui o login controla o próprio layout */
+#view-login.view.active{display:flex;animation:none}
+#view-login{
+  position:fixed;inset:0;z-index:120;flex-direction:column;overflow-y:auto;
+  background:var(--lg-hero);color:var(--lg-ink);
+  font-family:'Figtree',system-ui,sans-serif;
+  -webkit-overflow-scrolling:touch;
+}
+body[data-view="login"] #pomo{display:none!important}
+body[data-view="login"]{background-image:none}
+#view-login *{box-sizing:border-box}
+#view-login button,#view-login input{font-family:inherit}
+#view-login button{overflow:visible}
+
+/* ───────── hero ───────── */
+.lg-hero{
+  position:relative;flex:1 1 auto;min-height:270px;
+  display:flex;align-items:center;justify-content:center;padding:56px 24px 64px;
+  background:var(--lg-hero);overflow:hidden;
+}
+.lg-logo{display:block;width:min(330px,80vw);height:auto;position:relative;z-index:2}
+.lg-logo.l-light{display:block}.lg-logo.l-dark{display:none}
+.dark .lg-logo.l-light{display:none}.dark .lg-logo.l-dark{display:block}
+.lg-tag{display:none}
+
+.lg-deco{position:absolute;pointer-events:none;color:var(--lg-accent);opacity:.9}
+.lg-deco.dots{top:40px;left:9%;width:58px;opacity:.28}
+.lg-deco.x1{top:46px;right:24%;width:28px;opacity:.35;animation:lgfloat 7s ease-in-out infinite}
+.lg-deco.x2{bottom:46px;right:10%;width:36px;opacity:.3;animation:lgfloat 8s ease-in-out -2s infinite}
+.lg-deco.ring{bottom:40px;left:8%;width:46px;opacity:.22}
+.lg-deco.ring2{top:54px;right:9%;width:28px;opacity:.28;color:#B89400}
+.dark .lg-deco.ring2{color:var(--lg-gold)}
+.lg-deco.spark{top:60px;left:30%;width:20px;color:#E6C700;opacity:.9;animation:lgtwinkle 3.4s ease-in-out infinite}
+@keyframes lgfloat{50%{transform:translateY(-8px) rotate(6deg)}}
+@keyframes lgtwinkle{50%{transform:scale(.7);opacity:.45}}
+
+.lg-theme{
+  position:absolute;top:max(14px,env(safe-area-inset-top));right:14px;z-index:5;
+  width:40px;height:40px;border-radius:50%;border:1px solid var(--lg-line);
+  background:color-mix(in srgb,var(--lg-sheet) 70%,transparent);color:var(--lg-ink);
+  display:flex;align-items:center;justify-content:center;font-size:17px;cursor:pointer;
+  backdrop-filter:blur(6px);transition:transform .15s;
+}
+.lg-theme:hover{transform:scale(1.06)}
+
+/* ───────── painel (bottom sheet) ───────── */
+.lg-panel{
+  position:relative;z-index:3;flex:0 0 auto;margin-top:-28px;
+  background:var(--lg-sheet);border-radius:32px 32px 0 0;box-shadow:var(--lg-shadow);
+  padding:14px 24px max(28px,env(safe-area-inset-bottom));
+}
+.lg-grab{display:block;width:42px;height:5px;border-radius:9px;background:var(--lg-accent);margin:0 auto 22px;opacity:.9}
+.lg-panel-inner{width:100%;max-width:440px;margin:0 auto}
+
+/* só a tela ativa aparece */
+.lg-s{display:none}
+#view-login[data-screen="home"]    .lg-s[data-s="home"],
+#view-login[data-screen="signup"]  .lg-s[data-s="signup"],
+#view-login[data-screen="forgot"]  .lg-s[data-s="forgot"],
+#view-login[data-screen="recovery"] .lg-s[data-s="recovery"],
+#view-login[data-screen="done"]    .lg-s[data-s="done"]{display:block;animation:lgin .32s cubic-bezier(.2,.7,.2,1) both}
+@keyframes lgin{from{opacity:0;transform:translateY(10px)}}
+
+/* telas "cheias" (cadastro etc.) no celular: sem hero */
+#view-login:not([data-screen="home"]) .lg-hero{display:none}
+#view-login:not([data-screen="home"]) .lg-panel{margin-top:0;border-radius:0;box-shadow:none;flex:1 1 auto;padding-top:max(14px,env(safe-area-inset-top))}
+#view-login:not([data-screen="home"]) .lg-grab{display:none}
+
+/* ───────── tipografia ───────── */
+.lg-title{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:1.9rem;letter-spacing:-.02em;line-height:1.1;margin:0}
+.lg-sub{margin:.45rem 0 0;font-size:.95rem;color:var(--lg-mute);line-height:1.45}
+.lg-head{margin:0 0 20px}
+.lg-big{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:2.5rem;line-height:1.03;letter-spacing:-.03em;color:var(--lg-link);margin:28px 0 0}
+.lg-step{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:1.15rem;color:var(--lg-link);margin:34px 0 14px}
+
+/* ───────── botões ───────── */
+.lg-btn{
+  position:relative;display:flex;align-items:center;justify-content:center;gap:12px;width:100%;
+  min-height:56px;padding:0 20px;border-radius:999px;font-size:1.02rem;font-weight:600;cursor:pointer;
+  border:1px solid var(--lg-line);background:var(--lg-card);color:var(--lg-ink);
+  transition:transform .12s,background .15s,border-color .15s,box-shadow .15s;
+}
+.lg-btn:hover{border-color:color-mix(in srgb,var(--lg-accent) 45%,transparent)}
+.lg-btn:active{transform:scale(.985)}
+.lg-btn svg{width:22px;height:22px;flex-shrink:0}
+.lg-btn .chev{position:absolute;right:20px;width:18px;height:18px;opacity:.55;transition:transform .25s}
+.lg-btn[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.lg-btn.primary{background:var(--lg-accent);color:var(--lg-accent-ink);border-color:transparent;box-shadow:0 10px 24px -12px var(--lg-accent)}
+.lg-btn.primary:hover{background:color-mix(in srgb,var(--lg-accent) 90%,#000)}
+.lg-btn[disabled]{opacity:.5;cursor:not-allowed;box-shadow:none;transform:none}
+.lg-btn.is-loading{pointer-events:none}
+.lg-btn.is-loading::after{content:'';width:18px;height:18px;border-radius:50%;border:2.5px solid currentColor;border-right-color:transparent;animation:lgspin .7s linear infinite;margin-left:4px}
+@keyframes lgspin{to{transform:rotate(360deg)}}
+.lg-stack{display:flex;flex-direction:column;gap:12px}
+
+.lg-or{display:flex;align-items:center;gap:14px;margin:22px 0 16px;color:var(--lg-mute);font-size:.85rem}
+.lg-or::before,.lg-or::after{content:'';flex:1;height:1px;background:var(--lg-line)}
+
+/* ───────── acordeão do formulário ───────── */
+.lg-acc{display:grid;grid-template-rows:0fr;transition:grid-template-rows .32s cubic-bezier(.2,.7,.2,1),opacity .25s;opacity:0}
+.lg-acc.open{grid-template-rows:1fr;opacity:1}
+.lg-acc>div{overflow:hidden;min-height:0;margin:0 -10px;padding:0 10px}
+.lg-acc:not(.open) *{visibility:hidden}
+.lg-acc-in{padding:12px 0 18px}
+
+/* ───────── campos ───────── */
+.lg-card{background:var(--lg-card-2);border:1px solid var(--lg-line);border-radius:24px;padding:0 6px}
+.lg-fields .lg-field+.lg-field{border-top:1px solid var(--lg-line)}
+.lg-field{position:relative;display:block;padding:0 14px}
+.lg-field input,#view-login .lg-field input[type="text"],#view-login .lg-field input[type="email"],#view-login .lg-field input[type="password"]{
+  width:100%;height:68px;border:0;background:transparent!important;color:var(--lg-ink);outline:none;box-shadow:none;
+  padding:24px 40px 6px 0;font-size:1.05rem;font-weight:500;border-radius:0;
+}
+#view-login .lg-field input:-webkit-autofill{-webkit-box-shadow:0 0 0 100px var(--lg-card-2) inset!important;-webkit-text-fill-color:var(--lg-ink)!important;caret-color:var(--lg-ink)}
+.lg-field input::placeholder{color:transparent}
+.lg-field span{
+  position:absolute;left:14px;top:23px;font-size:1.05rem;color:var(--lg-mute);pointer-events:none;
+  transform-origin:left top;transition:transform .16s ease,color .16s;
+}
+.lg-field input:focus+span,.lg-field input:not(:placeholder-shown)+span{transform:translateY(-14px) scale(.76)}
+.lg-field input:focus+span{color:var(--lg-link)}
+.lg-card:focus-within{border-color:color-mix(in srgb,var(--lg-accent) 55%,transparent);box-shadow:0 0 0 4px color-mix(in srgb,var(--lg-accent) 14%,transparent)}
+.lg-eye{
+  position:absolute;right:10px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;background:transparent;
+  color:var(--lg-mute);cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:50%;
+}
+.lg-eye:hover{color:var(--lg-ink)}
+.lg-eye svg{width:24px;height:24px}
+.lg-hint{margin:8px 6px 0;font-size:.8rem;color:var(--lg-mute)}
+.lg-hint.bad{color:var(--lg-bad)}.lg-hint.ok{color:var(--lg-ok)}
+
+.lg-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 4px 20px;font-size:.92rem}
+.lg-check{display:flex;align-items:center;gap:10px;cursor:pointer;color:var(--lg-mute);user-select:none}
+.lg-check input{position:absolute;opacity:0;pointer-events:none}
+.lg-check i{
+  width:26px;height:26px;border-radius:50%;border:1.5px solid var(--lg-line);background:var(--lg-card-2);
+  display:flex;align-items:center;justify-content:center;transition:background .15s,border-color .15s;flex-shrink:0;
+}
+.lg-check i svg{width:15px;height:15px;stroke:#fff;opacity:0;transform:scale(.6);transition:.15s}
+.lg-check input:checked+i{background:var(--lg-accent);border-color:var(--lg-accent)}
+.lg-check input:checked+i svg{opacity:1;transform:none}
+.lg-check input:focus-visible+i{outline:3px solid var(--lg-gold);outline-offset:2px}
+.lg-link{background:none;border:0;padding:4px 0;color:var(--lg-link);font-size:.92rem;font-weight:600;cursor:pointer}
+.lg-link:hover{text-decoration:underline;text-underline-offset:4px}
+.lg-link.mute{color:var(--lg-mute);font-weight:500}
+
+/* mensagens */
+.lg-msg{display:none;margin:0 0 14px;padding:12px 14px;border-radius:16px;font-size:.9rem;line-height:1.4}
+.lg-msg.show{display:block;animation:lgin .25s both}
+.lg-msg.bad{background:color-mix(in srgb,var(--lg-bad) 12%,transparent);color:var(--lg-bad);border:1px solid color-mix(in srgb,var(--lg-bad) 35%,transparent)}
+.lg-msg.ok{background:color-mix(in srgb,var(--lg-ok) 12%,transparent);color:var(--lg-ok);border:1px solid color-mix(in srgb,var(--lg-ok) 35%,transparent)}
+.lg-shake{animation:lgshake .35s}
+@keyframes lgshake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+
+/* topo das telas de cadastro */
+.lg-top{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+.lg-back{width:44px;height:44px;margin-left:-10px;border:0;background:transparent;color:var(--lg-ink);cursor:pointer;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.lg-back:hover{background:var(--lg-card)}
+.lg-back svg{width:26px;height:26px}
+.lg-dots{display:flex;gap:6px}
+.lg-dots i{width:9px;height:9px;border-radius:50%;background:var(--lg-line);transition:background .2s,transform .2s}
+.lg-dots i.on{background:var(--lg-accent);transform:scale(1.15)}
+.lg-step-pane{display:none}
+.lg-step-pane.on{display:block;animation:lgin .3s both}
+.lg-foot{margin-top:28px}
+.lg-back-home{display:block;margin:20px auto 0;text-align:center}
+
+/* tela "confira seu e-mail" */
+.lg-done{text-align:center;padding-top:40px}
+.lg-done .ico{width:84px;height:84px;margin:0 auto 20px;border-radius:50%;background:color-mix(in srgb,var(--lg-accent) 14%,transparent);color:var(--lg-link);display:flex;align-items:center;justify-content:center}
+.lg-done .ico svg{width:40px;height:40px}
+
+:focus-visible{outline-offset:2px}
+#view-login .lg-btn:focus-visible,#view-login .lg-link:focus-visible,#view-login .lg-back:focus-visible,#view-login .lg-eye:focus-visible,#view-login .lg-theme:focus-visible{outline:3px solid var(--lg-gold);border-radius:999px}
+
+/* ───────── desktop: hero à esquerda, formulário à direita ───────── */
+@media (min-width:900px){
+  #view-login{flex-direction:row}
+  .lg-hero,
+  #view-login:not([data-screen="home"]) .lg-hero{display:flex;flex:1 1 50%;min-height:100vh;padding:48px}
+  .lg-logo{width:min(440px,80%)}
+  .lg-tag{display:block;position:absolute;left:0;right:0;bottom:44px;text-align:center;font-size:.95rem;color:var(--lg-mute);z-index:2}
+  .lg-panel,
+  #view-login:not([data-screen="home"]) .lg-panel{
+    flex:1 1 50%;margin:0;border-radius:0;box-shadow:none;min-height:100vh;
+    display:flex;flex-direction:column;justify-content:center;padding:48px 56px;
+    border-left:1px solid var(--lg-line);
+  }
+  .lg-grab,#view-login:not([data-screen="home"]) .lg-grab{display:none}
+  .lg-deco.dots{left:12%;top:56px}
+  .lg-deco.x1{top:20%;right:18%}
+  .lg-deco.ring2{top:30%;right:12%}
+  .lg-deco.spark{top:34%;left:22%}
+  .lg-deco.ring{bottom:18%;left:10%}
+  .lg-deco.x2{bottom:20%;right:12%}
+}
+@media (max-height:640px) and (max-width:899px){
+  .lg-hero{min-height:190px;padding:40px 20px 48px}
+  .lg-logo{width:min(250px,64vw)}
+}
+@media (prefers-reduced-motion:reduce){
+  #view-login *{animation:none!important;transition:none!important}
+}
