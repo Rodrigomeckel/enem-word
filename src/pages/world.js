@@ -272,6 +272,9 @@ export function mount(root, { query }) {
   engine.start();
   canvas.focus({ preventScroll: true });
   if (presence.enabled) { presence.start(); loadFriendIds(); }
+  else if (store.state.backendIssue) {
+    setTimeout(() => toast('Modo local: o banco do jogo não foi encontrado, então os outros jogadores não aparecem. Rode supabase/schema.sql e 02-online.sql no Supabase e recarregue.', 9000, 'bad'), 1200);
+  }
   const mood = consumeMood();
   if (mood) setTimeout(() => (mood === 'cheer' ? engine.celebrate() : engine.sadFace()), 500);
   if (query.open === 'setup') setTimeout(() => openQuizSetup({ mode: 'enem' }), 350);

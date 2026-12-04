@@ -116,10 +116,25 @@ export function openPlayersPanel({ presence, engine, start = {} }) {
           ? 'Você está invisível: vê os outros jogadores, mas ninguém vê você, nem pode conversar com você pelo chat.'
           : 'Quer estudar sem ser visto? Invisível, você vê os outros, mas ninguém vê você e o chat fica desligado para você.'),
         invBtn),
+      diagBox(),
       h('h3', { class: 'pl-h' }, `🚫 Bloqueados (${blocked.length})`),
       blocked.length ? h('div', { class: 'pl-list' }, blocked.map((p) => row(p, 'bloqueado',
         btn('Desbloquear', 'btn-ghost', async () => { await social.unblockUser(p.userId); presence.unblockLocal(p.userId); load(); }))))
         : empty('Você não bloqueou ninguém.'));
+  }
+
+  function diagBox() {
+    const d = presence.diag?.() || {};
+    const names = { online: '🟢 conectado', invisible: '👻 conectado (invisível)', offline: '🔴 sem conexão', connecting: '🟡 conectando…' };
+    const lines = [
+      `Conexão: ${names[d.status] || d.status}`,
+      `Mundo: ${d.shard || '—'} · jogadores vendo agora: ${d.peers ?? 0}`,
+      `Canal: ${d.mode === 'public' ? 'público (plano B — rode o 02-online.sql para o privado)' : 'privado'} · chat: ${d.chatOk ? 'ok' : 'indisponível'}`,
+    ];
+    if (d.error) lines.push(`Último erro: ${d.error}`);
+    return h('div', { class: 'pl-card-box' }, h('h3', { class: 'pl-h' }, '🔧 Diagnóstico'),
+      ...lines.map((l) => h('p', { class: 'pl-note' }, l)),
+      btn('Reconectar', 'btn-ghost', async () => { await presence.reconnect(); toast('Reconectando…'); load(); }));
   }
 
   // ───────── cartão do jogador ─────────

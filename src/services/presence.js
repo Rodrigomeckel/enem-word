@@ -75,6 +75,8 @@ export class NullPresence {
   blockLocal() {}
   unblockLocal() {}
   peerName() { return null; }
+  diag() { return { status: 'offline', error: 'modo local' }; }
+  async reconnect() {}
 }
 
 // Depois de sair do mundo para uma prova/redação, continua "online" (com a atividade) só no banco.
@@ -111,6 +113,10 @@ export class WorldPresence {
     this.getRoomName = getRoomName;
     this.peers = new Map();
     this._pending = new Set();
+    this.chatChannel = null;
+    this.lastError = null;
+    this.mode = 'private'; // 'private' (recomendado) | 'public' (plano B se as políticas do Realtime não foram instaladas)
+    this.chatOk = false;
     this.blocked = new Set();
     this.status = 'connecting';
     this.shard = null;
@@ -181,39 +187,69 @@ export class WorldPresence {
       return;
     }
 
+    // canais privados exigem o token do usuário já entregue ao Realtime antes de entrar
+    try { await this.sb.realtime?.setAuth?.(); } catch { /* o supabase-js também faz isso sozinho */ }
+    if (this._stopped || epoch !== this._epoch) return;
+
     const ch = this.sb.channel(`world:${this.shard}`, {
-      config: { private: true, presence: { key: this.profile.id }, broadcast: { self: false, ack: false } },
+      config: { private: this.mode === 'private', presence: { key: this.profile.id }, broadcast: { self: false, ack: false } },
     });
     ch.on('presence', { event: 'sync' }, () => this._syncPresence());
     ch.on('broadcast', { event: 'pos' }, ({ payload }) => this._onPos(payload));
-    if (ONLINE.chat.enabled) {
-      ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'world_messages', filter: `shard=eq.${this.shard}` },
-        ({ new: row }) => this._onMessage(row));
-    }
     this.channel = ch;
     ch.subscribe((status, err) => {
       if (this._stopped || epoch !== this._epoch) return;
       if (status === 'SUBSCRIBED') {
         this._retries = 0;
+        this.lastError = null;
         this._setStatus('online');
         if (!this.invisible) this._track();
         this._sendPos(true);
         clearInterval(this._timers.keep);
         this._timers.keep = setInterval(() => this._sendPos(true), ONLINE.posKeepaliveMs);
       } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-        this._setStatus('offline', err?.message);
+        this.lastError = `${status}${err?.message ? `: ${err.message}` : ''}`;
+        console.warn('[ENEM WORLD] canal do mundo falhou', this.mode, status, err);
+        if (this.mode === 'private' && ONLINE.allowPublicFallback) {
+          // políticas do Realtime ausentes/recusadas: tenta o canal público (funciona, mas qualquer um com a chave pública pode escutar posições)
+          this.mode = 'public';
+          this._reconnect();
+          return;
+        }
+        this._setStatus('offline', err?.message || 'Sem conexão com o mundo online. Tentando reconectar…');
         this._scheduleRetry();
       }
     });
+
+    // chat em canal SEPARADO: se ele falhar (tabela fora da publicação, RLS…), posições e presença continuam funcionando
+    if (ONLINE.chat.enabled) {
+      const cc = this.sb.channel(`chat:${this.shard}`);
+      cc.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'world_messages', filter: `shard=eq.${this.shard}` },
+        ({ new: row }) => this._onMessage(row));
+      this.chatChannel = cc;
+      cc.subscribe((status, err) => {
+        if (this._stopped || epoch !== this._epoch) return;
+        this.chatOk = status === 'SUBSCRIBED';
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') console.warn('[ENEM WORLD] chat indisponível', status, err);
+      });
+    }
   }
+
+  /** Estado para o painel de diagnóstico. */
+  diag() {
+    return { status: this.status, shard: this.shard, mode: this.mode, error: this.lastError, peers: this.peers.size, chatOk: this.chatOk, invisible: this.invisible };
+  }
+
+  reconnect() { return this._reconnect(); }
 
   _closeChannel() {
     clearInterval(this._timers.keep);
-    if (this.channel) {
-      const ch = this.channel;
-      this.channel = null;
-      try { this.sb.removeChannel(ch); } catch { /* ignora */ }
+    for (const key of ['channel', 'chatChannel']) {
+      const ch = this[key];
+      this[key] = null;
+      if (ch) { try { this.sb.removeChannel(ch); } catch { /* ignora */ } }
     }
+    this.chatOk = false;
     this._clearPeers();
   }
 

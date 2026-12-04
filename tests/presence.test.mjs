@@ -75,9 +75,10 @@ async function setup(over = {}) {
   });
   live.push(p);
   await p.start();
-  const ch = sb.channels.at(-1);
+  const ch = sb.channels.find((c) => c.name.startsWith('world:'));
+  const chatCh = sb.channels.find((c) => c.name.startsWith('chat:'));
   ch.statusCb('SUBSCRIBED');
-  return { p, sb, engine, api, ch, events };
+  return { p, sb, engine, api, ch, chatCh, events };
 }
 const meta = (username, extra = {}) => ({ username, avatar: {}, xp: 5, room: 'escola', activity: 'walking', x: 50, y: 60, dir: 'left', ...extra });
 
@@ -178,24 +179,24 @@ test('respeita o máximo de jogadores desenhados', async () => {
   assert.equal(engine.remotes.size, ONLINE.maxRemotes);
 });
 test('bloqueados não aparecem no mundo nem no chat', async () => {
-  const { ch, engine, events, p } = await setup({ api: { listBlocked: async () => [{ userId: CAIO }] } });
+  const { ch, chatCh, engine, events, p } = await setup({ api: { listBlocked: async () => [{ userId: CAIO }] } });
   ch.pstate = { [BIA]: [meta('bia')], [CAIO]: [meta('caio')] };
   await sync(ch);
   assert.deepEqual([...engine.remotes.keys()], [BIA]);
-  ch.fire('postgres_changes', 'INSERT', { new: { id: 1, user_id: CAIO, username: 'caio', body: 'oi' } });
+  chatCh.fire('postgres_changes', 'INSERT', { new: { id: 1, user_id: CAIO, username: 'caio', body: 'oi' } });
   assert.equal(events.chat.length, 0);
   p.blockLocal(BIA);
   assert.equal(engine.remotes.size, 0);
 });
 test('chat: mensagens viram balão do remetente; limita tamanho; ignora lixo', async () => {
-  const { ch, engine, events } = await setup();
+  const { ch, chatCh, engine, events } = await setup();
   ch.pstate = { [BIA]: [meta('bia')] };
   await sync(ch);
-  ch.fire('postgres_changes', 'INSERT', { new: { id: 7, user_id: BIA, username: 'bia', body: 'bora estudar!', created_at: 'x' } });
-  ch.fire('postgres_changes', 'INSERT', { new: { id: 8, user_id: ME, username: 'ana', body: 'bora!' } });
-  ch.fire('postgres_changes', 'INSERT', { new: { id: 9, user_id: BIA, username: 'bia', body: 'x'.repeat(500) } });
-  ch.fire('postgres_changes', 'INSERT', { new: null });
-  ch.fire('postgres_changes', 'INSERT', { new: { id: 10, user_id: BIA, body: 42 } });
+  chatCh.fire('postgres_changes', 'INSERT', { new: { id: 7, user_id: BIA, username: 'bia', body: 'bora estudar!', created_at: 'x' } });
+  chatCh.fire('postgres_changes', 'INSERT', { new: { id: 8, user_id: ME, username: 'ana', body: 'bora!' } });
+  chatCh.fire('postgres_changes', 'INSERT', { new: { id: 9, user_id: BIA, username: 'bia', body: 'x'.repeat(500) } });
+  chatCh.fire('postgres_changes', 'INSERT', { new: null });
+  chatCh.fire('postgres_changes', 'INSERT', { new: { id: 10, user_id: BIA, body: 42 } });
   assert.equal(events.chat.length, 3);
   assert.equal(events.chat[0].mine, false); assert.equal(events.chat[1].mine, true);
   assert.equal(events.chat[2].body.length, ONLINE.chat.maxLen);
@@ -219,7 +220,7 @@ test('mudar de sala atualiza a presença', async () => {
 });
 test('invisível: não anuncia nem envia posição', async () => {
   const { p, sb, engine } = await setup({ api: { heartbeat: async () => ({ shard: 'main-1', invisible: true, muted: false }) } });
-  const ch = sb.channels.at(-1); ch.statusCb('SUBSCRIBED');
+  const ch = sb.channels.find((c) => c.name.startsWith('world:')); ch.statusCb('SUBSCRIBED');
   assert.equal(ch.tracked.length, 0);
   assert.equal(ch.sent.length, 0);
   engine.handlers.state({ x: 9, y: 9, dir: 'down', pose: 'walk', room: 'escola' });
@@ -242,7 +243,7 @@ test('stop: fecha o canal, remove remotos e sai (ou fica "away" em prova/redaç�
   const a = await setup();
   a.ch.pstate = { [BIA]: [meta('bia')] }; await sync(a.ch);
   a.p.stop();
-  assert.deepEqual(a.sb.removed, ['world:main-1']);
+  assert.deepEqual(a.sb.removed.sort(), ['chat:main-1', 'world:main-1']);
   assert.equal(a.engine.remotes.size, 0);
   assert.ok(a.api.calls.some((c) => c[0] === 'leave'));
   a.p.stop(); // idempotente
@@ -252,4 +253,24 @@ test('stop: fecha o canal, remove remotos e sai (ou fica "away" em prova/redaç�
   assert.ok(b.api.calls.some((c) => c[0] === 'hb' && c[2] === 'simulado'));
   assert.ok(!b.api.calls.some((c) => c[0] === 'leave'));
   await leaveNow(b.api); // limpa o timer "away" para o teste terminar
+});
+
+test('chat em canal separado: falha do chat não derruba o mundo', async () => {
+  const { sb, p, ch, chatCh } = await setup();
+  chatCh.statusCb('CHANNEL_ERROR', new Error('mismatch'));
+  assert.equal(p.status, 'online');
+  assert.equal(p.chatOk, false);
+  assert.equal(ch.opts.config.private, true);
+});
+test('plano B: se o canal privado for recusado, tenta o público e mostra no diagnóstico', async () => {
+  const { sb, p, ch } = await setup();
+  ch.statusCb('CHANNEL_ERROR', new Error('Unauthorized'));
+  await tick(); await tick();
+  const worlds = sb.channels.filter((c) => c.name.startsWith('world:'));
+  assert.equal(worlds.length, 2);
+  assert.equal(worlds[1].opts.config.private, false);
+  assert.equal(p.diag().mode, 'public');
+  assert.match(p.diag().error, /Unauthorized/);
+  worlds[1].statusCb('SUBSCRIBED');
+  assert.equal(p.status, 'online');
 });
