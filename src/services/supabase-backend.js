@@ -156,7 +156,9 @@ export class SupabaseBackend {
     return map;
   }
 
-  async _applyFilters(qb, f, answered) {
+  // SÍNCRONA de propósito: o construtor de consultas do Supabase é "thenable"; devolvê-lo de uma função async
+  // o executaria na hora e entregaria a resposta (sem .limit/.order) — era o erro "qb.limit is not a function".
+  _applyFilters(qb, f, answered) {
     if (f.area) qb = qb.eq('area', f.area);
     if (f.materia) qb = qb.eq('materia', f.materia);
     if (f.ano) qb = qb.eq('ano', Number(f.ano));
@@ -178,7 +180,7 @@ export class SupabaseBackend {
   async queryQuestions(filters = {}, { limit = 20, offset = 0 } = {}) {
     const answered = filters.status && filters.status !== 'all' ? await this.getAnswered() : {};
     let qb = this.sb.from('questions').select(COLS, { count: 'exact' }).eq('ativa', true);
-    qb = await this._applyFilters(qb, filters, answered);
+    qb = this._applyFilters(qb, filters, answered);
     const { data, count, error } = await qb.order('id').range(offset, offset + limit - 1);
     if (error) throw friendly(error);
     return { rows: data.map(toQuestion), total: count ?? data.length };
@@ -196,7 +198,7 @@ export class SupabaseBackend {
   async _pick(filters, count, { balanced = false, rng } = {}) {
     const answered = filters.status && filters.status !== 'all' ? await this.getAnswered() : {};
     let qb = this.sb.from('questions').select('id,area').eq('ativa', true);
-    qb = await this._applyFilters(qb, filters, answered);
+    qb = this._applyFilters(qb, filters, answered);
     const pool = ok(await qb.limit(5000));
     const chosen = selectQuestions(pool, count, { balanced, rng });
     if (!chosen.length) return [];
