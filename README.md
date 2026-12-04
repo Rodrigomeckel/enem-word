@@ -130,9 +130,10 @@ Só funciona no modo Supabase (no modo local os botões 👥/💬 nem aparecem).
 (o jogo usa canais **privados**, protegidos por políticas em `realtime.messages`). Teste abrindo duas contas em dois navegadores.
 
 **Como funciona**
-- `world_heartbeat` (a cada 30 s) marca o jogador como online e o coloca num *mundo* (shard) de até 30 pessoas; lotou, abre o próximo.
-- Posição (x, y, direção) e presença vão pelo Realtime (Broadcast + Presence, ~5×/s só enquanto anda) — não passam pelas tabelas.
-- Quem entra é **confirmado no servidor** (`public_profiles`): usuário, avatar e XP vêm do banco, não do que o outro cliente anuncia.
+- A cada 3 s o jogo chama `world_heartbeat` (diz onde você está e o coloca num *mundo* de até 30 pessoas) e `world_peers` (quem está no seu
+  mundo e onde). **É isso que faz os jogadores aparecerem** — funciona mesmo que o Realtime esteja mal configurado; só o movimento fica em passos de 3 s.
+- O Realtime (Broadcast, ~5×/s só enquanto anda) apenas **suaviza** o movimento. Veja o estado em *Jogadores → Mais → Diagnóstico*.
+- Nome, avatar e XP vêm do banco, nunca do que o outro cliente anuncia, e o servidor já esconde invisíveis e bloqueados (nos dois sentidos).
 - Tabelas: `player_status`, `friendships`, `blocks`, `world_messages` (apagado em 24 h), `player_reports`, `chat_blocked_words`.
 - Privacidade: os outros só veem usuário, avatar, XP e estatísticas gerais (`public_profiles`). Nome real, moedas e e-mail nunca saem.
 - Chat: 160 caracteres, sem links/contatos, filtro de palavras (edite `chat_blocked_words`), 1 mensagem/1,5 s, silêncio automático
@@ -144,7 +145,6 @@ Só funciona no modo Supabase (no modo local os botões 👥/💬 nem aparecem).
 **Limitações conhecidas**
 - A posição é informada pelo próprio navegador: um cliente adulterado pode mentir sobre a própria posição ou mexer em avatares alheios
   na tela de quem está no mesmo mundo. Para um jogo competitivo seria preciso um servidor autoritativo.
-- Bloqueio: quem bloqueia deixa de ver o outro no mundo e no chat; o bloqueado ainda vê o avatar de quem o bloqueou, mas nenhuma mensagem.
 - Cada movimento é enviado a todos do mesmo mundo: confira os limites de mensagens por segundo do seu plano do Supabase
   antes de lotar os mundos (reduza a capacidade do shard se necessário).
 - O chat aberto a menores exige moderação ativa; revise as denúncias com frequência.

@@ -35,7 +35,14 @@ async function call(name, args) {
 const person = (r) => ({ userId: r.user_id, username: r.username, avatar: sanitizeAvatar(r.avatar), xp: r.xp ?? 0 });
 
 // ───── presença ─────
-export const heartbeat = (room, activity = 'walking') => call('world_heartbeat', { p_room: room ?? null, p_activity: activity });
+export const heartbeat = (room, activity = 'walking', x = null, y = null, dir = null) =>
+  call('world_heartbeat', { p_room: room ?? null, p_activity: activity, p_x: x, p_y: y, p_dir: dir });
+
+/** Quem está no meu mundo agora (o servidor já tira bloqueados nos dois sentidos e invisíveis). */
+export async function worldPeers() {
+  const rows = (await call('world_peers')) || [];
+  return rows.map((r) => ({ ...person(r), room: r.room, activity: r.activity, x: r.x, y: r.y, dir: r.dir }));
+}
 export const leave = () => call('world_leave').catch(() => {});
 export const setInvisible = (value) => call('set_invisible', { p_value: !!value });
 export const onlineCount = () => call('online_count');

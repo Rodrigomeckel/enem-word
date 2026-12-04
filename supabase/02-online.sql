@@ -3,9 +3,11 @@
 -- Ordem: 01-login.sql → schema.sql → 02-online.sql (este). Pode rodar de novo sem problema (é idempotente).
 --
 -- Como funciona (resumo):
---   • Posição dos jogadores (x, y, direção) NÃO passa pelas tabelas: vai pelo Supabase Realtime (Broadcast + Presence),
---     que é feito para isso (5 vezes por segundo). O banco guarda só o que precisa ser durável:
---       player_status  → quem está online (batimento a cada 30 s), em qual "mundo" (shard) e sala
+--   • QUEM está no mundo e ONDE (x, y) vem do banco: o jogo chama world_heartbeat + world_peers a cada ~3 s. Isso funciona
+--     mesmo se o Realtime estiver mal configurado (os personagens aparecem, movendo-se em passos de 3 s) e o servidor já
+--     filtra bloqueios nos dois sentidos. O Supabase Realtime (Broadcast) só SUAVIZA o movimento (5×/s) quando disponível.
+--     O banco guarda:
+--       player_status  → quem está online, em qual "mundo" (shard), sala e última posição
 --       friendships    → amizades e pedidos
 --       blocks         → bloqueios
 --       world_messages → chat do mundo (apagado após 24 h)
@@ -19,6 +21,10 @@
 -- janela em que alguém conta como "online" (o jogo envia batimento a cada 30 s)
 create or replace function public._online_window() returns interval
 language sql immutable as $$ select interval '120 seconds' $$;
+
+-- quem apareceu há mais tempo que isto some do mundo (o jogo atualiza a cada ~3 s)
+create or replace function public._world_window() returns interval
+language sql immutable as $$ select interval '30 seconds' $$;
 
 -- máximo de jogadores por mundo (cada movimento é replicado para todos do mundo: mais gente = mais mensagens no Realtime)
 create or replace function public._shard_capacity() returns integer
@@ -40,6 +46,9 @@ create table if not exists public.player_status (
   muted_until timestamptz,                          -- silenciado no chat (moderação)
   last_seen timestamptz not null default now()
 );
+alter table public.player_status add column if not exists x integer;
+alter table public.player_status add column if not exists y integer;
+alter table public.player_status add column if not exists dir text;
 create index if not exists player_status_seen_idx on public.player_status (last_seen desc);
 create index if not exists player_status_shard_idx on public.player_status (shard, last_seen desc);
 
@@ -183,14 +192,20 @@ language sql security definer set search_path = public as $$
 $$;
 
 -- ───────── presença: batimento, saída, invisível ─────────
--- O jogo chama a cada 30 s. Devolve o shard (mundo) em que a pessoa deve entrar.
-create or replace function public.world_heartbeat(p_room text default null, p_activity text default 'walking')
+-- O jogo chama a cada ~3 s com a posição. Devolve o shard (mundo) em que a pessoa deve estar.
+drop function if exists public.world_heartbeat(text, text);
+create or replace function public.world_heartbeat(
+  p_room text default null, p_activity text default 'walking',
+  p_x integer default null, p_y integer default null, p_dir text default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   uid uuid := auth.uid();
   cur public.player_status;
   v_shard text;
   v_act text := coalesce(p_activity, 'walking');
+  v_dir text := case when p_dir in ('up','down','left','right') then p_dir end;
+  v_x integer := case when p_x is null then null else least(greatest(p_x, 0), 100000) end;
+  v_y integer := case when p_y is null then null else least(greatest(p_y, 0), 100000) end;
   v_online integer;
 begin
   if uid is null then raise exception 'Você precisa entrar para continuar.'; end if;
@@ -209,10 +224,13 @@ begin
     v_shard := coalesce(v_shard, 'main-200');
   end if;
 
-  insert into public.player_status (user_id, shard, room, activity, last_seen)
-  values (uid, v_shard, left(p_room, 40), v_act, now())
+  insert into public.player_status (user_id, shard, room, activity, last_seen, x, y, dir)
+  values (uid, v_shard, left(p_room, 40), v_act, now(), v_x, v_y, v_dir)
   on conflict (user_id) do update
-    set shard = excluded.shard, room = excluded.room, activity = excluded.activity, last_seen = now();
+    set shard = excluded.shard, room = excluded.room, activity = excluded.activity, last_seen = now(),
+        x = coalesce(excluded.x, public.player_status.x),
+        y = coalesce(excluded.y, public.player_status.y),
+        dir = coalesce(excluded.dir, public.player_status.dir);
 
   select count(*) into v_online from public.player_status ps
    where ps.shard = v_shard and ps.last_seen > now() - public._online_window() and not ps.invisible;
@@ -223,6 +241,22 @@ begin
     'invisible', (select invisible from public.player_status where user_id = uid),
     'muted', coalesce((select muted_until > now() from public.player_status where user_id = uid), false));
 end $$;
+
+-- Quem está no MEU mundo agora (sem invisíveis, sem bloqueados nos dois sentidos), com a última posição.
+create or replace function public.world_peers()
+returns table (user_id uuid, username text, avatar jsonb, xp integer, room text, activity text, x integer, y integer, dir text)
+language sql stable security definer set search_path = public as $$
+  select ps.user_id, p.username, p.avatar, p.xp, ps.room, ps.activity, ps.x, ps.y, ps.dir
+  from public.player_status me
+  join public.player_status ps on ps.shard = me.shard and ps.user_id <> me.user_id
+  join public.profiles p on p.id = ps.user_id
+  where me.user_id = auth.uid()
+    and ps.last_seen > now() - public._world_window()
+    and not ps.invisible
+    and not public._is_blocked(me.user_id, ps.user_id)
+  order by ps.last_seen desc
+  limit 60
+$$;
 
 -- saiu do jogo: deixa de aparecer como online na hora
 create or replace function public.world_leave() returns void
@@ -466,7 +500,8 @@ revoke all on function public._is_blocked(uuid, uuid) from public, anon, authent
 revoke all on function public._relation(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.purge_world_data() from public, anon, authenticated;
 
-revoke all on function public.world_heartbeat(text, text) from public, anon;
+revoke all on function public.world_heartbeat(text, text, integer, integer, text) from public, anon;
+revoke all on function public.world_peers() from public, anon;
 revoke all on function public.world_leave() from public, anon;
 revoke all on function public.set_invisible(boolean) from public, anon;
 revoke all on function public.online_count() from public;
@@ -483,7 +518,8 @@ revoke all on function public.list_blocked() from public, anon;
 revoke all on function public.report_player(uuid, text, text, bigint) from public, anon;
 revoke all on function public.send_world_message(text) from public, anon;
 
-grant execute on function public.world_heartbeat(text, text) to authenticated;
+grant execute on function public.world_heartbeat(text, text, integer, integer, text) to authenticated;
+grant execute on function public.world_peers() to authenticated;
 grant execute on function public.world_leave() to authenticated;
 grant execute on function public.set_invisible(boolean) to authenticated;
 grant execute on function public.online_count() to anon, authenticated;

@@ -126,10 +126,11 @@ export function openPlayersPanel({ presence, engine, start = {} }) {
   function diagBox() {
     const d = presence.diag?.() || {};
     const names = { online: '🟢 conectado', invisible: '👻 conectado (invisível)', offline: '🔴 sem conexão', connecting: '🟡 conectando…' };
+    const ago = d.lastSyncAt ? `${Math.max(0, Math.round((Date.now() - d.lastSyncAt) / 1000))} s atrás` : 'ainda não';
     const lines = [
-      `Conexão: ${names[d.status] || d.status}`,
-      `Mundo: ${d.shard || '—'} · jogadores vendo agora: ${d.peers ?? 0}`,
-      `Canal: ${d.mode === 'public' ? 'público (plano B — rode o 02-online.sql para o privado)' : 'privado'} · chat: ${d.chatOk ? 'ok' : 'indisponível'}`,
+      `Conexão: ${names[d.status] || d.status} · última atualização: ${ago}`,
+      `Mundo: ${d.shard || '—'} · jogadores que você está vendo: ${d.peers ?? 0}`,
+      `Movimento fluido (Realtime): ${d.rtOk ? `ok (canal ${d.mode === 'public' ? 'público — rode o 02-online.sql para o privado' : 'privado'})` : 'indisponível — os jogadores aparecem, mas se movem em passos de 3 s'} · chat: ${d.chatOk ? 'ok' : 'indisponível'}`,
     ];
     if (d.error) lines.push(`Último erro: ${d.error}`);
     return h('div', { class: 'pl-card-box' }, h('h3', { class: 'pl-h' }, '🔧 Diagnóstico'),

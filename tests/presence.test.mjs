@@ -1,18 +1,17 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { WorldPresence, cleanPos, cleanMeta, activityOf, describeActivity, NullPresence, leaveNow } from '../src/services/presence.js';
+import { WorldPresence, cleanPos, cleanPeer, activityOf, describeActivity, NullPresence, leaveNow } from '../src/services/presence.js';
 import { ONLINE } from '../src/config.js';
 
 const bounds = { w: 1000, h: 800 };
 const ME = '00000000-0000-0000-0000-00000000000a';
 const BIA = '00000000-0000-0000-0000-00000000000b';
 const CAIO = '00000000-0000-0000-0000-00000000000c';
+const tick = () => new Promise((r) => setImmediate(r));
 
-/* ───────── doubles: engine, canal do Realtime e API social ───────── */
+/* ───────── doubles: engine, Realtime e API social ───────── */
 function fakeEngine() {
-  const remotes = new Map();
-  const handlers = {};
-  const said = [];
+  const remotes = new Map(); const handlers = {}; const said = [];
   return {
     worldW: bounds.w, worldH: bounds.h, remotes, handlers, said,
     player: { x: 100, y: 120, say: (t) => said.push(['me', t]) },
@@ -31,12 +30,10 @@ function fakeSb() {
   const sb = { channels: [], removed: [] };
   sb.channel = (name, opts) => {
     const ch = {
-      name, opts, state: 'joined', sent: [], tracked: [], handlers: {}, pstate: {},
+      name, opts, state: 'joined', sent: [], handlers: {},
       on(type, filter, cb) { (ch.handlers[`${type}:${filter.event}`] ||= []).push(cb); return ch; },
       subscribe(cb) { ch.statusCb = cb; return ch; },
-      track(meta) { ch.tracked.push(meta); return Promise.resolve('ok'); },
       send(msg) { ch.sent.push(msg); return Promise.resolve('ok'); },
-      presenceState() { return ch.pstate; },
       fire(type, event, payload) { (ch.handlers[`${type}:${event}`] || []).forEach((f) => f(payload)); },
     };
     sb.channels.push(ch);
@@ -45,25 +42,21 @@ function fakeSb() {
   sb.removeChannel = (ch) => sb.removed.push(ch.name);
   return sb;
 }
+const row = (userId, username, extra = {}) => ({ userId, username, avatar: {}, xp: 5, room: 'escola', activity: 'walking', x: 50, y: 60, dir: 'left', ...extra });
 function fakeApi(over = {}) {
-  const calls = [];
-  return {
-    calls,
-    heartbeat: async (room, act) => { calls.push(['hb', room, act]); return { shard: 'main-1', invisible: false, muted: false }; },
-    leave: async () => { calls.push(['leave']); },
-    listBlocked: async () => [],
-    setInvisible: async (v) => { calls.push(['inv', v]); },
-    // o servidor é quem diz quem é cada um (id → perfil público); ids "id-N" viram user00N
-    fetchProfiles: async (ids) => ids.filter((id) => !String(id).startsWith('fake-')).map((id) => ({ userId: id, username: NAMES[id] || `user${String(id).replace(/\D/g, '').padStart(3, '0')}`, avatar: {}, xp: 5 })),
+  const api = {
+    calls: [], rows: [], shard: 'main-1', invisible: false,
+    async heartbeat(room, act, x, y, dir) { api.calls.push(['hb', room, act, x, y, dir]); return { shard: api.shard, invisible: api.invisible, muted: false }; },
+    async worldPeers() { return api.rows; },
+    async leave() { api.calls.push(['leave']); },
+    listBlocked: async () => [], setInvisible: async (v) => { api.calls.push(['inv', v]); },
     watchToken: async () => {}, unwatchToken() {}, leaveBeacon() {},
     ...over,
   };
+  return api;
 }
-const NAMES = { [BIA]: 'bia', [CAIO]: 'caio' };
-const tick = () => new Promise((r) => setImmediate(r));
-const sync = async (ch) => { ch.fire('presence', 'sync'); await tick(); await tick(); };
 const live = [];
-after(async () => { live.forEach((p) => p.stop()); await leaveNow({ leave: async () => {} }); }); // encerra timers (senão o runner não termina)
+after(async () => { live.forEach((p) => p.stop()); await leaveNow({ leave: async () => {} }); }); // encerra timers
 
 async function setup(over = {}) {
   const sb = fakeSb(); const engine = fakeEngine(); const api = fakeApi(over.api);
@@ -71,16 +64,16 @@ async function setup(over = {}) {
   const p = new WorldPresence({
     sb, engine, api, profile: { id: ME, username: 'ana', avatar: {}, xp: 10 },
     onPeers: (l) => events.peers.push(l.map((x) => x.username)), onChat: (m) => events.chat.push(m),
-    onStatus: (s) => events.status.push(s), onEnter: (x) => events.enter.push(x.username), getRoomName: (id) => id,
+    onStatus: (s, d) => events.status.push([s, d]), onEnter: (x) => events.enter.push(x.username), getRoomName: (id) => id,
   });
   live.push(p);
   await p.start();
-  const ch = sb.channels.find((c) => c.name.startsWith('world:'));
-  const chatCh = sb.channels.find((c) => c.name.startsWith('chat:'));
-  ch.statusCb('SUBSCRIBED');
-  return { p, sb, engine, api, ch, chatCh, events };
+  await tick(); await tick();
+  const world = () => sb.channels.find((c) => c.name.startsWith('world:'));
+  const chat = () => sb.channels.find((c) => c.name.startsWith('chat:'));
+  return { p, sb, engine, api, events, world, chat };
 }
-const meta = (username, extra = {}) => ({ username, avatar: {}, xp: 5, room: 'escola', activity: 'walking', x: 50, y: 60, dir: 'left', ...extra });
+const sync = async (p) => { await p._sync(p._epoch, false); };
 
 /* ───────── funções puras ───────── */
 test('cleanPos limita coordenadas e rejeita lixo', () => {
@@ -91,14 +84,14 @@ test('cleanPos limita coordenadas e rejeita lixo', () => {
   const c = cleanPos({ x: 1, y: 2, dir: 'sideways', pose: 'walk', room: 'x'.repeat(200) }, bounds);
   assert.equal(c.dir, 'down'); assert.equal(c.pose, 'idle'); assert.equal(c.room.length, 40);
 });
-test('cleanMeta só aceita usernames válidos e higieniza o resto', () => {
-  const fb = { x: 1, y: 1 };
-  assert.equal(cleanMeta({ username: '<img src=x>' }, bounds, fb), null);
-  assert.equal(cleanMeta({ username: 'ab' }, bounds, fb), null);
-  assert.equal(cleanMeta('x', bounds, fb), null);
-  const m = cleanMeta({ username: 'bia_01', xp: -9, avatar: 'lixo', activity: 'hackeando' }, bounds, fb);
-  assert.equal(m.username, 'bia_01'); assert.equal(m.xp, 0); assert.equal(m.activity, 'walking'); assert.equal(typeof m.avatar, 'object');
-  assert.deepEqual([m.x, m.y], [1, 1]);
+test('cleanPeer valida usuário, usa posição reserva e higieniza', () => {
+  const fb = { x: 7, y: 8 };
+  assert.equal(cleanPeer(row(BIA, '<img src=x>'), bounds, fb), null);
+  assert.equal(cleanPeer(row(BIA, 'ab'), bounds, fb), null);
+  assert.equal(cleanPeer({ username: 'bia' }, bounds, fb), null);
+  const m = cleanPeer(row(BIA, 'bia_01', { xp: -9, avatar: 'lixo', activity: 'hackeando', x: null, y: null, dir: null }), bounds, fb);
+  assert.equal(m.xp, 0); assert.equal(m.activity, 'walking'); assert.equal(typeof m.avatar, 'object');
+  assert.deepEqual([m.x, m.y, m.dir], [7, 8, 'down']);
 });
 test('activityOf / describeActivity', () => {
   assert.equal(activityOf({ pose: 'study' }), 'studying');
@@ -110,138 +103,180 @@ test('activityOf / describeActivity', () => {
 test('NullPresence (modo local) não faz nada e não quebra', async () => {
   const n = new NullPresence();
   await n.start(); n.stop({ away: 'simulado' }); n.refresh({}); await n.setInvisible(true);
-  assert.equal(n.enabled, false); assert.equal(n.peerName('x'), null);
+  assert.equal(n.enabled, false); assert.equal(n.peerName('x'), null); assert.equal(n.diag().status, 'offline');
 });
 
-/* ───────── presença ───────── */
-test('entra no shard do servidor, num canal privado, anunciando a si mesmo', async () => {
-  const { ch, api, events, p } = await setup();
-  assert.equal(ch.name, 'world:main-1');
-  assert.equal(ch.opts.config.private, true);
-  assert.equal(ch.opts.config.presence.key, ME);
-  assert.deepEqual(api.calls[0], ['hb', 'escola', 'idle']);
-  assert.equal(ch.tracked.length, 1);
-  assert.equal(ch.tracked[0].username, 'ana');
-  assert.equal(ch.sent[0].event, 'pos');
+/* ───────── camada do banco: é ela que faz os jogadores aparecerem ───────── */
+test('envia minha posição ao banco e fica online', async () => {
+  const { api, p, events } = await setup();
+  assert.deepEqual(api.calls[0], ['hb', 'escola', 'idle', 100, 120, 'down']);
   assert.equal(p.status, 'online');
-  assert.ok(events.status.includes('online'));
+  assert.ok(events.status.some(([s]) => s === 'online'));
 });
-test('sync de presença cria e remove jogadores remotos (e ignora a si mesmo)', async () => {
-  const { ch, engine, events } = await setup();
-  ch.pstate = { [ME]: [meta('ana')], [BIA]: [meta('bia'), meta('bia', { x: 70 })], [CAIO]: [meta('caio')] };
-  await sync(ch);
+test('JOGADORES APARECEM só pelo banco, mesmo com o Realtime quebrado', async () => {
+  const { api, p, engine, world, events } = await setup();
+  world().statusCb('CHANNEL_ERROR', new Error('Unauthorized'));   // privado falha → plano B
+  await tick(); await tick();
+  const w2 = p.sb.channels.filter((c) => c.name.startsWith('world:')).at(-1);
+  w2.statusCb('CHANNEL_ERROR', new Error('sem acesso público'));  // público também falha
+  api.rows = [row(BIA, 'bia', { x: 300, y: 400 }), row(CAIO, 'caio')];
+  await sync(p);
   assert.deepEqual([...engine.remotes.keys()].sort(), [BIA, CAIO]);
-  assert.equal(engine.remotes.get(BIA).x, 70); // usa a presença mais recente
-  assert.deepEqual(events.enter.sort(), ['bia', 'caio']);
-  ch.pstate = { [ME]: [meta('ana')], [CAIO]: [meta('caio')] };
-  await sync(ch);
-  assert.deepEqual([...engine.remotes.keys()], [CAIO]);
-  assert.deepEqual(events.peers.at(-1), ['caio']);
-});
-test('identidade vem do servidor: nome anunciado é ignorado e contas inexistentes não aparecem', async () => {
-  const { ch, engine } = await setup();
-  ch.pstate = {
-    [BIA]: [meta('professor_caio')],                 // diz ser outra pessoa: vale o nome do banco ("bia")
-    'fake-1': [meta('hacker01')],                    // não existe em public_profiles
-  };
-  await sync(ch);
+  assert.deepEqual([engine.remotes.get(BIA).x, engine.remotes.get(BIA).y], [300, 400]);
   assert.equal(engine.remotes.get(BIA).name, 'bia');
-  assert.equal(engine.remotes.has('fake-1'), false);
+  assert.deepEqual(events.enter.sort(), ['bia', 'caio']);
+  assert.equal(p.status, 'online');
+  assert.equal(p.diag().rtOk, false);
+  assert.equal(p.diag().peers, 2);
 });
-test('sem confirmação do servidor ninguém é desenhado (e tenta de novo)', async () => {
-  const { ch, engine, p } = await setup({ api: { fetchProfiles: async () => { throw new Error('rede'); } } });
-  ch.pstate = { [BIA]: [meta('bia')] };
-  await sync(ch);
-  assert.equal(engine.remotes.size, 0);
-  assert.equal(p._pending.size, 0);
+test('a cada sincronização o outro jogador anda; quem sai some; ignora a si mesmo', async () => {
+  const { api, p, engine } = await setup();
+  api.rows = [row(BIA, 'bia', { x: 10, y: 10 }), row(ME, 'ana')];
+  await sync(p);
+  assert.deepEqual([...engine.remotes.keys()], [BIA]);
+  api.rows = [row(BIA, 'bia', { x: 90, y: 40, dir: 'right' }), row(CAIO, 'caio')];
+  await sync(p);
+  assert.deepEqual([engine.remotes.get(BIA).x, engine.remotes.get(BIA).y, engine.remotes.get(BIA).dir], [90, 40, 'right']);
+  api.rows = [row(CAIO, 'caio')];
+  await sync(p);
+  assert.deepEqual([...engine.remotes.keys()], [CAIO]);
 });
-test('posição: só de quem está na presença; coordenadas limitadas; sem spoof de identidade inválida', async () => {
-  const { ch, engine } = await setup();
-  ch.pstate = { [BIA]: [meta('bia')] };
-  await sync(ch);
-  ch.fire('broadcast', 'pos', { payload: { id: BIA, x: 300, y: 400, dir: 'right', pose: 'walk', room: 'lab' } });
-  assert.deepEqual([engine.remotes.get(BIA).x, engine.remotes.get(BIA).y, engine.remotes.get(BIA).dir], [300, 400, 'right']);
-  assert.equal(engine.remotes.get(BIA).pose, 'idle');
-  ch.fire('broadcast', 'pos', { payload: { id: BIA, x: 1e9, y: -1e9 } });
-  assert.deepEqual([engine.remotes.get(BIA).x, engine.remotes.get(BIA).y], [1000, 0]);
-  ch.fire('broadcast', 'pos', { payload: { id: CAIO, x: 5, y: 5 } });           // não está na presença
-  ch.fire('broadcast', 'pos', { payload: { id: { evil: 1 }, x: 5, y: 5 } });    // id inválido
-  ch.fire('broadcast', 'pos', {});
-  assert.equal(engine.remotes.has(CAIO), false);
-  assert.equal(engine.remotes.size, 1);
+test('nome e avatar vêm do banco: dados inválidos são descartados', async () => {
+  const { api, p, engine } = await setup();
+  api.rows = [row(BIA, '<script>alert(1)</script>'), row(CAIO, 'caio')];
+  await sync(p);
+  assert.deepEqual([...engine.remotes.keys()], [CAIO]);
 });
 test('respeita o máximo de jogadores desenhados', async () => {
-  const { ch, engine } = await setup();
-  const st = {};
-  for (let i = 0; i < ONLINE.maxRemotes + 10; i++) st[`id-${i}`] = [meta(`user${String(i).padStart(3, '0')}`)];
-  ch.pstate = st;
-  await sync(ch);
+  const { api, p, engine } = await setup();
+  api.rows = Array.from({ length: ONLINE.maxRemotes + 10 }, (_, i) => row(`id-${i}`, `user${String(i).padStart(3, '0')}`));
+  await sync(p);
   assert.equal(engine.remotes.size, ONLINE.maxRemotes);
 });
 test('bloqueados não aparecem no mundo nem no chat', async () => {
-  const { ch, chatCh, engine, events, p } = await setup({ api: { listBlocked: async () => [{ userId: CAIO }] } });
-  ch.pstate = { [BIA]: [meta('bia')], [CAIO]: [meta('caio')] };
-  await sync(ch);
+  const { api, p, engine, chat, events } = await setup({ api: { listBlocked: async () => [{ userId: CAIO }] } });
+  api.rows = [row(BIA, 'bia'), row(CAIO, 'caio')];
+  await sync(p);
   assert.deepEqual([...engine.remotes.keys()], [BIA]);
-  chatCh.fire('postgres_changes', 'INSERT', { new: { id: 1, user_id: CAIO, username: 'caio', body: 'oi' } });
+  chat().fire('postgres_changes', 'INSERT', { new: { id: 1, user_id: CAIO, username: 'caio', body: 'oi' } });
   assert.equal(events.chat.length, 0);
   p.blockLocal(BIA);
   assert.equal(engine.remotes.size, 0);
 });
-test('chat: mensagens viram balão do remetente; limita tamanho; ignora lixo', async () => {
-  const { ch, chatCh, engine, events } = await setup();
-  ch.pstate = { [BIA]: [meta('bia')] };
-  await sync(ch);
-  chatCh.fire('postgres_changes', 'INSERT', { new: { id: 7, user_id: BIA, username: 'bia', body: 'bora estudar!', created_at: 'x' } });
-  chatCh.fire('postgres_changes', 'INSERT', { new: { id: 8, user_id: ME, username: 'ana', body: 'bora!' } });
-  chatCh.fire('postgres_changes', 'INSERT', { new: { id: 9, user_id: BIA, username: 'bia', body: 'x'.repeat(500) } });
-  chatCh.fire('postgres_changes', 'INSERT', { new: null });
-  chatCh.fire('postgres_changes', 'INSERT', { new: { id: 10, user_id: BIA, body: 42 } });
+test('mudar de mundo (servidor reatribui) limpa os jogadores e reabre os canais', async () => {
+  const { api, p, engine, sb } = await setup();
+  api.rows = [row(BIA, 'bia')];
+  await sync(p);
+  assert.equal(engine.remotes.size, 1);
+  api.shard = 'main-2'; api.rows = [row(CAIO, 'caio')];
+  await sync(p); await tick(); await tick();
+  assert.deepEqual([...engine.remotes.keys()], [CAIO]);
+  assert.ok(sb.channels.some((c) => c.name === 'world:main-2'));
+  assert.ok(sb.removed.includes('world:main-1'));
+});
+test('falha do banco: aviso na primeira vez, e recupera sozinho depois', async () => {
+  let fail = true;
+  const { p, events, engine, api } = await setup({ api: { worldPeers: async () => { if (fail) throw new Error('O módulo online ainda não foi instalado'); return [row(BIA, 'bia')]; } } });
+  assert.equal(p.status, 'offline');
+  assert.match(events.status.at(-1)[1], /módulo online/);
+  assert.equal(engine.remotes.size, 0);
+  fail = false;
+  await p.reconnect(); await tick();
+  assert.equal(p.status, 'online');
+  assert.equal(engine.remotes.size, 1);
+  assert.ok(api.calls.length >= 2);
+});
+
+/* ───────── camada Realtime: só suaviza ───────── */
+test('abre canal privado world:<shard> e chat separado', async () => {
+  const { world, chat, p } = await setup();
+  assert.equal(world().name, 'world:main-1');
+  assert.equal(world().opts.config.private, true);
+  assert.ok(chat());
+  world().statusCb('SUBSCRIBED');
+  assert.equal(p.diag().rtOk, true);
+  assert.equal(world().sent.at(-1).event, 'pos');
+  assert.equal(world().sent.at(-1).payload.id, ME);
+});
+test('posição em tempo real: só de quem o banco listou; coordenadas limitadas', async () => {
+  const { api, p, engine, world } = await setup();
+  api.rows = [row(BIA, 'bia')];
+  await sync(p);
+  world().fire('broadcast', 'pos', { payload: { id: BIA, x: 300, y: 400, dir: 'right', pose: 'walk', room: 'lab' } });
+  assert.deepEqual([engine.remotes.get(BIA).x, engine.remotes.get(BIA).y, engine.remotes.get(BIA).dir], [300, 400, 'right']);
+  assert.equal(engine.remotes.get(BIA).pose, 'idle');
+  world().fire('broadcast', 'pos', { payload: { id: BIA, x: 1e9, y: -1e9 } });
+  assert.deepEqual([engine.remotes.get(BIA).x, engine.remotes.get(BIA).y], [1000, 0]);
+  world().fire('broadcast', 'pos', { payload: { id: CAIO, x: 5, y: 5 } });
+  world().fire('broadcast', 'pos', { payload: { id: { evil: 1 }, x: 5, y: 5 } });
+  world().fire('broadcast', 'pos', {});
+  assert.equal(engine.remotes.size, 1);
+});
+test('posição do Realtime recente vale mais que a do banco; depois a do banco assume', async () => {
+  const { api, p, engine, world } = await setup();
+  api.rows = [row(BIA, 'bia', { x: 10, y: 10 })];
+  await sync(p);
+  world().fire('broadcast', 'pos', { payload: { id: BIA, x: 500, y: 500, dir: 'up', pose: 'idle', room: 'escola' } });
+  api.rows = [row(BIA, 'bia', { x: 480, y: 490 })];   // banco está ~3 s atrasado
+  await sync(p);
+  assert.deepEqual([engine.remotes.get(BIA).x, engine.remotes.get(BIA).y], [500, 500]);
+  p.peers.get(BIA)._rtAt = -Infinity;                         // Realtime ficou mudo
+  await sync(p);
+  assert.deepEqual([engine.remotes.get(BIA).x, engine.remotes.get(BIA).y], [480, 490]);
+});
+test('plano B: canal privado recusado → tenta o público e mostra no diagnóstico', async () => {
+  const { sb, p, world } = await setup();
+  world().statusCb('CHANNEL_ERROR', new Error('Unauthorized'));
+  await tick(); await tick();
+  const worlds = sb.channels.filter((c) => c.name.startsWith('world:'));
+  assert.equal(worlds.length, 2);
+  assert.equal(worlds[1].opts.config.private, false);
+  assert.equal(p.diag().mode, 'public');
+  worlds[1].statusCb('SUBSCRIBED');
+  assert.equal(p.diag().rtOk, true);
+});
+test('falha do chat não derruba o mundo', async () => {
+  const { p, world, chat, api, engine } = await setup();
+  chat().statusCb('CHANNEL_ERROR', new Error('mismatch'));
+  assert.equal(p.diag().chatOk, false);
+  api.rows = [row(BIA, 'bia')];
+  await sync(p);
+  assert.equal(engine.remotes.size, 1);
+  assert.equal(p.status, 'online');
+  assert.equal(world().opts.config.private, true);
+});
+test('só envia posição no ritmo certo', async () => {
+  const { world, engine } = await setup();
+  world().statusCb('SUBSCRIBED');
+  const base = world().sent.length;
+  engine.handlers.state({}); engine.handlers.state({});
+  assert.ok(world().sent.length - base <= 1);
+});
+test('chat: balão do remetente; limita tamanho; ignora lixo', async () => {
+  const { api, p, engine, chat, events } = await setup();
+  api.rows = [row(BIA, 'bia')];
+  await sync(p);
+  chat().fire('postgres_changes', 'INSERT', { new: { id: 7, user_id: BIA, username: 'bia', body: 'bora estudar!', created_at: 'x' } });
+  chat().fire('postgres_changes', 'INSERT', { new: { id: 8, user_id: ME, username: 'ana', body: 'bora!' } });
+  chat().fire('postgres_changes', 'INSERT', { new: { id: 9, user_id: BIA, username: 'bia', body: 'x'.repeat(500) } });
+  chat().fire('postgres_changes', 'INSERT', { new: null });
+  chat().fire('postgres_changes', 'INSERT', { new: { id: 10, user_id: BIA, body: 42 } });
   assert.equal(events.chat.length, 3);
-  assert.equal(events.chat[0].mine, false); assert.equal(events.chat[1].mine, true);
   assert.equal(events.chat[2].body.length, ONLINE.chat.maxLen);
   assert.deepEqual(engine.said[0], [BIA, 'bora estudar!']);
   assert.deepEqual(engine.said[1], ['me', 'bora!']);
 });
-test('só envia posição quando está online e respeita o intervalo mínimo', async () => {
-  const { ch, engine } = await setup();
-  const base = ch.sent.length;
-  engine.handlers.state({ x: 1, y: 1, dir: 'down', pose: 'walk', room: 'escola' });
-  engine.handlers.state({ x: 2, y: 1, dir: 'down', pose: 'walk', room: 'escola' }); // dentro do intervalo
-  assert.ok(ch.sent.length - base <= 1);
-});
-test('mudar de sala atualiza a presença', async () => {
-  const { ch, engine } = await setup();
-  const before = ch.tracked.length;
-  engine.snap = { ...engine.snap, room: 'biblioteca' };
-  engine.handlers.state({ ...engine.snap });
-  assert.equal(ch.tracked.length, before + 1);
-  assert.equal(ch.tracked.at(-1).room, 'biblioteca');
-});
-test('invisível: não anuncia nem envia posição', async () => {
-  const { p, sb, engine } = await setup({ api: { heartbeat: async () => ({ shard: 'main-1', invisible: true, muted: false }) } });
-  const ch = sb.channels.find((c) => c.name.startsWith('world:')); ch.statusCb('SUBSCRIBED');
-  assert.equal(ch.tracked.length, 0);
-  assert.equal(ch.sent.length, 0);
-  engine.handlers.state({ x: 9, y: 9, dir: 'down', pose: 'walk', room: 'escola' });
-  assert.equal(ch.sent.length, 0);
+test('invisível: não envia posição pelo Realtime', async () => {
+  const { p, world, engine } = await setup({ api: { invisible: true } });
+  world()?.statusCb('SUBSCRIBED');
+  engine.handlers.state({});
+  assert.equal(world()?.sent.length ?? 0, 0);
   assert.equal(p.status, 'invisible');
 });
-test('falha no servidor: fica offline e tenta de novo (sem canal aberto)', async () => {
-  const sb = fakeSb(); const engine = fakeEngine();
-  const api = fakeApi({ heartbeat: async () => { throw new Error('O módulo online ainda não foi instalado'); } });
-  const st = [];
-  const p = new WorldPresence({ sb, engine, api, profile: { id: ME, username: 'ana', avatar: {}, xp: 0 }, onStatus: (s, d) => st.push([s, d]) });
-  live.push(p);
-  await p.start();
-  assert.equal(sb.channels.length, 0);
-  assert.equal(p.status, 'offline');
-  assert.match(st.at(-1)[1], /módulo online/);
-  p.stop();
-});
-test('stop: fecha o canal, remove remotos e sai (ou fica "away" em prova/redação)', async () => {
+test('stop: fecha canais, remove remotos e sai (ou fica "away" em prova/redação)', async () => {
   const a = await setup();
-  a.ch.pstate = { [BIA]: [meta('bia')] }; await sync(a.ch);
+  a.api.rows = [row(BIA, 'bia')];
+  await sync(a.p);
   a.p.stop();
   assert.deepEqual(a.sb.removed.sort(), ['chat:main-1', 'world:main-1']);
   assert.equal(a.engine.remotes.size, 0);
@@ -252,25 +287,5 @@ test('stop: fecha o canal, remove remotos e sai (ou fica "away" em prova/redaç�
   b.p.stop({ away: 'simulado' });
   assert.ok(b.api.calls.some((c) => c[0] === 'hb' && c[2] === 'simulado'));
   assert.ok(!b.api.calls.some((c) => c[0] === 'leave'));
-  await leaveNow(b.api); // limpa o timer "away" para o teste terminar
-});
-
-test('chat em canal separado: falha do chat não derruba o mundo', async () => {
-  const { sb, p, ch, chatCh } = await setup();
-  chatCh.statusCb('CHANNEL_ERROR', new Error('mismatch'));
-  assert.equal(p.status, 'online');
-  assert.equal(p.chatOk, false);
-  assert.equal(ch.opts.config.private, true);
-});
-test('plano B: se o canal privado for recusado, tenta o público e mostra no diagnóstico', async () => {
-  const { sb, p, ch } = await setup();
-  ch.statusCb('CHANNEL_ERROR', new Error('Unauthorized'));
-  await tick(); await tick();
-  const worlds = sb.channels.filter((c) => c.name.startsWith('world:'));
-  assert.equal(worlds.length, 2);
-  assert.equal(worlds[1].opts.config.private, false);
-  assert.equal(p.diag().mode, 'public');
-  assert.match(p.diag().error, /Unauthorized/);
-  worlds[1].statusCb('SUBSCRIBED');
-  assert.equal(p.status, 'online');
+  await leaveNow(b.api); // limpa o timer "away"
 });

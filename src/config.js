@@ -67,7 +67,9 @@ export const ESSAY = {
 // Multiplayer online (Supabase Realtime + supabase/02-online.sql). Só funciona no modo Supabase; no modo local some da tela.
 export const ONLINE = {
   enabled: true,
-  heartbeatMs: 30000,   // "ainda estou aqui" para o banco (o servidor considera online quem bateu nos últimos 120 s)
+  syncMs: 3000,         // a cada quantos ms o jogo diz ao banco onde está e pergunta quem está no mundo (é isso que faz os jogadores aparecerem)
+  heartbeatMs: 30000,   // só enquanto você faz prova/redação fora do mundo: mantém "online" na lista
+  rtFreshMs: 1500,      // posição vinda do Realtime vale por este tempo; depois disso a do banco assume
   posMinMs: 200,        // intervalo mínimo entre envios de posição (≈5 por segundo, só enquanto se move)
   posCrowdedMs: 320,    // idem quando o mundo tem mais de `crowded` jogadores (economiza mensagens do Realtime)
   crowded: 15,
