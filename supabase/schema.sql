@@ -417,29 +417,48 @@ create policy "perfil: dono edita" on public.profiles for update using (auth.uid
 revoke update on public.profiles from authenticated, anon;
 grant update (avatar, nome) on public.profiles to authenticated;
 
+drop policy if exists "settings: dono" on public.user_settings;
 create policy "settings: dono" on public.user_settings for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "stats: dono lê" on public.user_stats;
 create policy "stats: dono lê" on public.user_stats for select using (auth.uid() = user_id);
+drop policy if exists "xp_log: dono lê" on public.xp_log;
 create policy "xp_log: dono lê" on public.xp_log for select using (auth.uid() = user_id);
+drop policy if exists "questões ativas: leitura" on public.questions;
 create policy "questões ativas: leitura" on public.questions for select using (ativa);
 revoke select on public.question_keys from anon, authenticated;
+drop policy if exists "simulados: dono lê" on public.simulados;
 create policy "simulados: dono lê" on public.simulados for select using (auth.uid() = user_id);
+drop policy if exists "simulado_questions: dono lê" on public.simulado_questions;
 create policy "simulado_questions: dono lê" on public.simulado_questions for select
   using (exists (select 1 from public.simulados s where s.id = simulado_id and s.user_id = auth.uid()));
+drop policy if exists "respostas: dono lê" on public.user_answers;
 create policy "respostas: dono lê" on public.user_answers for select using (auth.uid() = user_id);
+drop policy if exists "redações: dono lê" on public.essays;
 create policy "redações: dono lê" on public.essays for select using (auth.uid() = user_id);
+drop policy if exists "conquistas: leitura" on public.achievements;
 create policy "conquistas: leitura" on public.achievements for select using (true);
+drop policy if exists "user_achievements: dono lê" on public.user_achievements;
 create policy "user_achievements: dono lê" on public.user_achievements for select using (auth.uid() = user_id);
+drop policy if exists "user_achievements: dono desbloqueia" on public.user_achievements;
 create policy "user_achievements: dono desbloqueia" on public.user_achievements for insert with check (auth.uid() = user_id);
+drop policy if exists "loja: leitura" on public.shop_items;
 create policy "loja: leitura" on public.shop_items for select using (ativo);
+drop policy if exists "inventário: dono lê" on public.inventory;
 create policy "inventário: dono lê" on public.inventory for select using (auth.uid() = user_id);
+drop policy if exists "quartos: dono ou público" on public.rooms;
 create policy "quartos: dono ou público" on public.rooms for select using (publico or auth.uid() = owner_id);
+drop policy if exists "quartos: dono edita" on public.rooms;
 create policy "quartos: dono edita" on public.rooms for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
+drop policy if exists "itens do quarto: leitura" on public.room_items;
 create policy "itens do quarto: leitura" on public.room_items for select
   using (exists (select 1 from public.rooms r where r.id = room_id and (r.publico or r.owner_id = auth.uid())));
+drop policy if exists "itens do quarto: dono edita" on public.room_items;
 create policy "itens do quarto: dono edita" on public.room_items for all
   using (exists (select 1 from public.rooms r where r.id = room_id and r.owner_id = auth.uid()))
   with check (exists (select 1 from public.rooms r where r.id = room_id and r.owner_id = auth.uid()));
+drop policy if exists "desafio diário: leitura" on public.daily_challenges;
 create policy "desafio diário: leitura" on public.daily_challenges for select using (true);
+drop policy if exists "progresso: dono" on public.user_progress;
 create policy "progresso: dono" on public.user_progress for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 -- funções internas não são chamáveis pelo cliente; só as RPCs públicas

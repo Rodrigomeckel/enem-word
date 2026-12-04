@@ -23,7 +23,20 @@
 
   let sb = null;          // cliente Supabase
   let session = null;     // sessão atual
-  let pendingView = null; // tela que o usuário queria abrir antes de ser mandado ao login
+  const GAME_URL = 'enem-word.html';
+  const NEXT_KEY = 'enemMaster.next';
+  let pendingView = null; // tela que o usuário queria abrir antes de ser mandado ao login ('game' = ENEM World)
+  // guarda o destino também no navegador: o login com Google recarrega a página e a variável se perderia
+  const saveNext = (v) => { try { v ? sessionStorage.setItem(NEXT_KEY, v) : sessionStorage.removeItem(NEXT_KEY); } catch (e) {} };
+  const readNext = () => { try { return sessionStorage.getItem(NEXT_KEY); } catch (e) { return null; } };
+  const qs = new URLSearchParams(location.search);
+  const wantsGame = qs.get('login') === 'game';   // veio do jogo sem sessão
+  const bounced = wantsGame && qs.has('r');        // o jogo acabou de nos mandar de volta
+  const ACC_KEY = 'enemMaster.hasAccount';          // este navegador já entrou numa conta alguma vez?
+  const hasAccount = () => { try { return localStorage.getItem(ACC_KEY) === '1'; } catch (e) { return true; } };
+  // quem vem do jogo sem conta cadastrada cai direto na tela de criar conta
+  const gameLoginScreen = () => (hasAccount() ? 'home' : 'signup');
+  let interactive = false;                         // true depois que a pessoa entra de fato (formulário/Google)
   const authUrl = location.hash + location.search;
   let inRecovery = /type=recovery/.test(authUrl);   // chegou pelo link "esqueci minha senha"
   let oauthPending = /access_token=|refresh_token=|[?&]code=/.test(authUrl) && !inRecovery; // voltou do Google / confirmação de e-mail
@@ -135,6 +148,7 @@
   }
 
   async function onSignedIn(user, fromEvent) {
+    try { localStorage.setItem(ACC_KEY, '1'); } catch (e) {}
     const prof = await loadProfile(user);
     try {
       state.name = String(prof.nome).slice(0, 40);
@@ -146,9 +160,19 @@
     const loginOpen = root.classList.contains('active');
     if (loginOpen || oauthPending) {
       oauthPending = false;
-      const target = pendingView || 'dashboard';
-      pendingView = null;
+      const target = pendingView || readNext() || 'dashboard';
+      pendingView = null; saveNext(null);
       history.replaceState(null, '', location.pathname);
+      if (target === 'game') {
+        // se o jogo já nos devolveu uma vez com sessão ativa, não entra em loop
+        if (bounced && !interactive) {
+          enterApp('landing');
+          if (typeof showToast === 'function') showToast('Não foi possível abrir o ENEM World agora. Tente de novo em instantes.', 'info');
+          return;
+        }
+        location.href = GAME_URL;
+        return;
+      }
       enterApp(target);
       if (typeof showToast === 'function') showToast('Olá, ' + String(prof.nome).split(' ')[0] + '!', 'success');
     }
@@ -168,6 +192,8 @@
       if (s && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) setTimeout(() => onSignedIn(s.user, event), 0);
     });
 
+    if (wantsGame) { pendingView = 'game'; saveNext('game'); showLogin(gameLoginScreen()); }
+
     const p = new URLSearchParams((location.hash || '').replace(/^#/, '') || location.search);
     const oauthErr = p.get('error_description');
     if (oauthErr) {
@@ -181,8 +207,15 @@
   const originalEnterApp = window.enterApp;
   window.enterApp = function (id, ...rest) {
     if (id === 'login') { showLogin('home'); return; }
-    if (id !== 'landing' && !session) { pendingView = id; showLogin('home'); return; }
+    if (id !== 'landing' && !session) { pendingView = id; saveNext(id); showLogin('home'); return; }
     return originalEnterApp.call(this, id, ...rest);
+  };
+
+  // botão "Jogar com ENEM World": entra no login primeiro; com sessão, vai direto para o jogo
+  window.playGame = function () {
+    if (session) { location.href = GAME_URL; return; }
+    pendingView = 'game'; saveNext('game');
+    showLogin(gameLoginScreen());
   };
 
   window.authLogout = async function () {
@@ -208,13 +241,21 @@
     const id = $('#lgUser').value.trim(), pw = $('#lgPass').value;
     if (!id || !pw) return showMsg(msg, 'Informe seu usuário e sua senha.');
     setRemember($('#lgRemember').checked);
+    interactive = true;
     loading(btn, true);
     try {
       needSb();
-      const email = await resolveEmail(id);
-      if (!email) throw new Error('Usuário ou senha incorretos.');
-      const { error } = await sb.auth.signInWithPassword({ email, password: pw });
-      if (error) throw friendly(error);
+      const user = id.replace(/^@/, '');
+      if (!USER_RE.test(user)) throw new Error('Digite o seu username (3 a 20 caracteres: letras, números e _).');
+      // 1) e-mail interno montado a partir do username (não depende de nada no banco)
+      let r = await sb.auth.signInWithPassword({ email: fakeEmail(user), password: pw });
+      // 2) contas antigas (e-mail real / Google): procura o e-mail do username no banco
+      if (r.error && /invalid login credentials/i.test(r.error.message)) {
+        let alt = null;
+        try { alt = await resolveEmail(user); } catch (e) {}
+        if (alt && alt.toLowerCase() !== fakeEmail(user)) r = await sb.auth.signInWithPassword({ email: alt, password: pw });
+      }
+      if (r.error) throw friendly(r.error);
       // sucesso → onAuthStateChange(SIGNED_IN) → onSignedIn() abre o app
     } catch (ex) { showMsg(msg, ex.message); } finally { loading(btn, false); }
   });
@@ -226,6 +267,7 @@
   $('#lgGoogle').addEventListener('click', async () => {
     const btn = $('#lgGoogle');
     setRemember(true);
+    interactive = true;
     loading(btn, true);
     try {
       needSb();
@@ -282,6 +324,7 @@
     if (!USER_RE.test(username)) return showMsg(msg, 'O username deve ter de 3 a 20 caracteres: letras, números ou _.');
     if (pw.length < 6) return showMsg(msg, 'A senha precisa ter pelo menos 6 caracteres.');
     setRemember(true);
+    interactive = true;
     loading(btn, true);
     try {
       needSb();

@@ -9,10 +9,10 @@ export const APP = {
 // Preencha para usar Supabase (Auth + Postgres). Vazio => modo local (localStorage).
 // A anon key é pública por design; a segurança vem das políticas RLS (supabase/schema.sql).
 export const SUPABASE = {
-  url: '',
-  anonKey: '',
+  url: 'https://tklnuxmyirzsybladkoc.supabase.co',
+  anonKey: 'sb_publishable_vma3Kmvvwf_7677ez_hPNA_fi9dAhNY',
   // ESM CDN usado só quando o Supabase está configurado (carregamento sob demanda).
-  sdkUrl: 'https://esm.sh/@supabase/supabase-js@2',
+  sdkUrl: 'https://esm.sh/@supabase/supabase-js@2.58.0',
 };
 
 // Recompensas. ATENÇÃO: mantenha em sincronia com as funções SQL (supabase/schema.sql),
@@ -62,4 +62,17 @@ export const ESSAY = {
   reward: { xp: 40, coins: 10 },
   maxChars: 20000,
   draftKey: 'enemworld:essay-draft:v1',
+};
+
+// Multiplayer online (Supabase Realtime + supabase/02-online.sql). Só funciona no modo Supabase; no modo local some da tela.
+export const ONLINE = {
+  enabled: true,
+  heartbeatMs: 30000,   // "ainda estou aqui" para o banco (o servidor considera online quem bateu nos últimos 120 s)
+  posMinMs: 200,        // intervalo mínimo entre envios de posição (≈5 por segundo, só enquanto se move)
+  posCrowdedMs: 320,    // idem quando o mundo tem mais de `crowded` jogadores (economiza mensagens do Realtime)
+  crowded: 15,
+  posKeepaliveMs: 8000, // parado: reenvia a posição de tempos em tempos (quem acabou de entrar também te vê)
+  maxRemotes: 30,       // máximo de jogadores desenhados (igual à capacidade de um mundo em supabase/02-online.sql)
+  retryMaxMs: 30000,
+  chat: { enabled: true, maxLen: 160, bubbleSeconds: 6, logSize: 40 },
 };

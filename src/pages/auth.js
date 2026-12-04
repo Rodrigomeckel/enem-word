@@ -88,7 +88,10 @@ export function mount(root, { query }) {
     card.replaceChildren(...[
       h('div', { class: 'auth-head' }, h('span', { class: 'auth-ico', 'aria-hidden': 'true' }, '🪪'), h('div', null, h('h1', { class: 'panel-title', style: { margin: 0 } }, titles[mode]), h('p', { class: 'hint' }, subs[mode]))),
       tabs, form, links,
-      local && h('p', { class: 'hint local-note' }, '🧪 Modo local (demonstração): sua conta e seu progresso ficam salvos só neste navegador. Para salvar na nuvem, configure o Supabase (veja o README).'),
+      local && h('p', { class: 'hint local-note' }, {
+        schema: '⚠️ O banco do jogo ainda não foi criado no Supabase, por isso esta tela de login local apareceu. No Supabase, abra o SQL Editor e rode supabase/schema.sql e depois supabase/seed.sql. Em seguida recarregue a página: o jogo passa a usar a conta do site.',
+        load: '⚠️ Não foi possível carregar o Supabase (internet ou bloqueador de conteúdo). Recarregue a página; se continuar, desative o bloqueador para este site.',
+      }[store.state.backendIssue] || '🧪 Modo local (demonstração): sua conta e seu progresso ficam salvos só neste navegador. Para salvar na nuvem, configure o Supabase (veja o README).'),
     ].filter(Boolean));
     requestAnimationFrame(() => form.querySelector('input')?.focus());
   }

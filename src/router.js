@@ -32,8 +32,19 @@ async function render() {
   const def = routes.get(path) || routes.get('/');
   const root = document.getElementById('app');
 
+  // Com Supabase, o login é feito no site (index.html); o jogo só recebe a sessão.
+  if (store.state.backendKind === 'supabase' && !store.state.user && (def.auth || (def.name === 'auth' && query.mode !== 'recovery'))) {
+    location.replace('index.html?login=game&r=1');
+    return;
+  }
   if (def.auth && !store.state.user) {
     navigate(`/auth?next=${encodeURIComponent(location.hash.replace(/^#/, ''))}`, { replace: true });
+    return;
+  }
+
+  // Primeira vez no jogo (conta criada no site, personagem ainda não): vai direto para a criação do personagem.
+  if (def.auth && def.name !== 'create' && store.state.profile?.hasCharacter === false) {
+    navigate(`/create?first=1&next=${encodeURIComponent(location.hash.replace(/^#/, '') || '/world')}`, { replace: true });
     return;
   }
 

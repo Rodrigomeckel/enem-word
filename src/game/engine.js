@@ -29,12 +29,14 @@ const RANGE_NPC = 46;
 const CONFETTI = ['#ffd23f', '#ff7a45', '#4fe3a1', '#3fb6ff', '#d96bff', '#ff5d73'];
 
 export class GameEngine {
-  constructor(canvas, { avatar, name, reduceMotion = false, onInteract, demo = false, zoom = null } = {}) {
+  constructor(canvas, { avatar, name, reduceMotion = false, onInteract, onRemoteClick, demo = false, zoom = null } = {}) {
     this.canvas = canvas;
     this.demo = demo; // modo vitrine: o jogador passeia sozinho, sem HUD
     this.zoomOverride = zoom;
     this.ctx = canvas.getContext('2d', { alpha: false });
     this.onInteract = onInteract;
+    this.onRemoteClick = onRemoteClick; // clique/toque em outro jogador (multiplayer)
+    this.hoverRemote = null;
     this.reduceMotion = reduceMotion;
 
     this.world = buildWorld();
@@ -120,7 +122,7 @@ export class GameEngine {
     this._onMove = (e) => this._pointerMove(e);
     this._onDown = (e) => this._pointerDown(e);
     this._onUp = (e) => this._pointerUp(e);
-    this._onLeave = () => { this.hover = null; this.canvas.style.cursor = 'default'; };
+    this._onLeave = () => { this.hover = null; this.hoverRemote = null; this.canvas.style.cursor = 'default'; };
     this.canvas.addEventListener('pointermove', this._onMove);
     this.canvas.addEventListener('pointerdown', this._onDown);
     this.canvas.addEventListener('pointerup', this._onUp);
@@ -392,12 +394,22 @@ export class GameEngine {
     return best;
   }
 
+  /** Jogador remoto sob o ponto (mesma caixa de clique dos NPCs). O mais "à frente" vence. */
+  _hitRemote(wx, wy) {
+    let best = null;
+    for (const r of this.remotes.values()) {
+      if (Math.abs(wx - r.x) <= 18 && wy >= r.y + 8 - SPRITE_H * 2 && wy <= r.y + 10 && (!best || r.y > best.y)) best = r;
+    }
+    return best;
+  }
+
   _pointerMove(e) {
     if (e.pointerType === 'touch') return;
     this._setMode('mouse');
     const w = this._toWorld(e);
     this.hover = this._hit(w.x, w.y);
-    this.canvas.style.cursor = this.hover ? 'pointer' : 'default';
+    this.hoverRemote = this.onRemoteClick && !this.paused ? this._hitRemote(w.x, w.y) : null;
+    this.canvas.style.cursor = this.hover || this.hoverRemote ? 'pointer' : 'default';
   }
 
   _pointerDown(e) {
@@ -411,6 +423,8 @@ export class GameEngine {
     this._ptr = null;
     if (moved > 12) return;
     const w = this._toWorld(e);
+    const other = this.onRemoteClick ? this._hitRemote(w.x, w.y) : null;
+    if (other) { this.onRemoteClick(other.id); return; }
     const t = this._hit(w.x, w.y);
     if (t) { this._approach(t); return; }
     const tx = Math.floor(w.x / T);

@@ -97,6 +97,8 @@ export class SupabaseBackend {
       id: p.id,
       username: p.username,
       avatar: sanitizeAvatar(p.avatar),
+      // conta nova tem avatar '{}' no banco: o personagem ainda não foi criado
+      hasCharacter: !!(p.avatar && typeof p.avatar === 'object' && Object.keys(p.avatar).length),
       xp: p.xp,
       coins: p.coins,
       answered: p.questions_answered,

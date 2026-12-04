@@ -100,7 +100,8 @@ Tela de login clean (tema claro/escuro, logos em `assets/`): **Entrar com usuár
   3. *Authentication → Sign In / Providers → Google*: ative e preencha Client ID/Secret (Google Cloud Console → credenciais OAuth; lá, em "URIs de redirecionamento autorizados", use `https://tklnuxmyirzsybladkoc.supabase.co/auth/v1/callback`).
   4. *Authentication → Sign In / Providers → Email*: **desligue "Confirm email"** — o cadastro não usa e-mail real (cada conta recebe um e-mail interno `usuario@enemmaster.app`, que nunca recebe mensagens), então não há limite de envio.
 - Login por usuário: a função `email_for_username` devolve o e-mail da conta (o Supabase autentica por e-mail). Contas Google ganham um usuário gerado a partir do e-mail.
-- O progresso (XP, simulados) ainda fica no `localStorage` do navegador; passar isso para o banco é a próxima etapa.
+- **ENEM World (jogo):** o botão "Jogar com ENEM World" da landing leva ao login e, depois de entrar, abre `enem-word.html` com a mesma conta (o jogo usa a mesma sessão do Supabase). Para o jogo usar o banco, rode no SQL Editor, nesta ordem, `supabase/01-login.sql` → `supabase/schema.sql` → `supabase/seed.sql`. Enquanto o `schema.sql` não for rodado, o jogo cai sozinho para o modo local (com login próprio).
+- O progresso do simulado (XP, histórico) ainda fica no `localStorage` do navegador; passar isso para o banco é a próxima etapa.
 
 ## Acessibilidade e desempenho
 Skip link, região ARIA live, modais com foco preso, alternativas textuais ao canvas (Destinos/Atividades),
@@ -119,3 +120,31 @@ de questões, mais conquistas, multiplayer/chat (Supabase Realtime via `presence
 
 **Limitações conhecidas:** modo local não é seguro contra trapaça (o gabarito está no bundle) — use Supabase em produção;
 `schema.sql` foi escrito mas ainda **não foi executado contra um Postgres real** nesta sessão (sem rede).
+
+## Jogadores online (multiplayer)
+Quem tem conta vê os outros jogadores cadastrados andando no mundo, em tempo real, e pode conversar, adicionar amigos, bloquear e denunciar.
+Só funciona no modo Supabase (no modo local os botões 👥/💬 nem aparecem).
+
+**Instalar (uma vez):** no SQL Editor do Supabase rode, nesta ordem, `supabase/01-login.sql` → `supabase/schema.sql` → `supabase/02-online.sql`
+(todos podem ser rodados de novo sem problema). Depois, em *Realtime → Settings*, desligue o acesso público se a opção existir
+(o jogo usa canais **privados**, protegidos por políticas em `realtime.messages`). Teste abrindo duas contas em dois navegadores.
+
+**Como funciona**
+- `world_heartbeat` (a cada 30 s) marca o jogador como online e o coloca num *mundo* (shard) de até 30 pessoas; lotou, abre o próximo.
+- Posição (x, y, direção) e presença vão pelo Realtime (Broadcast + Presence, ~5×/s só enquanto anda) — não passam pelas tabelas.
+- Quem entra é **confirmado no servidor** (`public_profiles`): usuário, avatar e XP vêm do banco, não do que o outro cliente anuncia.
+- Tabelas: `player_status`, `friendships`, `blocks`, `world_messages` (apagado em 24 h), `player_reports`, `chat_blocked_words`.
+- Privacidade: os outros só veem usuário, avatar, XP e estatísticas gerais (`public_profiles`). Nome real, moedas e e-mail nunca saem.
+- Chat: 160 caracteres, sem links/contatos, filtro de palavras (edite `chat_blocked_words`), 1 mensagem/1,5 s, silêncio automático
+  de 1 h com 3 denúncias de pessoas diferentes em 24 h. Modo invisível disponível em *Jogadores → Mais*.
+- Ajustes: `ONLINE` em `src/config.js` (frequência de envio, limites) e `_shard_capacity()` / `_online_window()` no SQL.
+
+**Moderação (SQL Editor):** as consultas prontas (denúncias abertas, silenciar, marcar revisada) estão no fim de `02-online.sql`.
+
+**Limitações conhecidas**
+- A posição é informada pelo próprio navegador: um cliente adulterado pode mentir sobre a própria posição ou mexer em avatares alheios
+  na tela de quem está no mesmo mundo. Para um jogo competitivo seria preciso um servidor autoritativo.
+- Bloqueio: quem bloqueia deixa de ver o outro no mundo e no chat; o bloqueado ainda vê o avatar de quem o bloqueou, mas nenhuma mensagem.
+- Cada movimento é enviado a todos do mesmo mundo: confira os limites de mensagens por segundo do seu plano do Supabase
+  antes de lotar os mundos (reduza a capacidade do shard se necessário).
+- O chat aberto a menores exige moderação ativa; revise as denúncias com frequência.

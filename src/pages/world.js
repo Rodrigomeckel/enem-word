@@ -9,12 +9,18 @@ import { modal, toast } from '../components/ui.js';
 import { openQuizSetup } from '../components/quiz-setup.js';
 import { openSettings } from '../components/settings.js';
 import { store } from '../store.js';
-import { navigate } from '../router.js';
+import { navigate, parseHash } from '../router.js';
 import { levelInfo } from '../data/levels.js';
 import { fmtNum } from '../utils/format.js';
 import { updateSettings, logout } from '../services/session.js';
 import { beginQuiz, startRecommended, consumeMood, savePlayerPos, takePlayerPos } from '../services/quiz-flow.js';
 import { sfx } from '../services/sfx.js';
+import { createWorldPresence } from '../services/presence.js';
+import { createChatDock } from '../components/chat-dock.js';
+import { openPlayersPanel } from '../components/online-panel.js';
+import { getBackend } from '../services/backend.js';
+import * as social from '../services/social.js';
+import { ONLINE } from '../config.js';
 
 export function mount(root, { query }) {
   document.body.classList.add('in-world');
@@ -36,6 +42,8 @@ export function mount(root, { query }) {
       if (t.kind === 'object') runAction(t.action, ctx);
       else openNpc(t.npc);
     },
+    // toque/clique em outro jogador abre o cartão dele (multiplayer)
+    onRemoteClick: (id) => { const name = presence.peerName(id); if (name) openPlayers({ username: name }); },
   });
 
   const ctx = {
@@ -47,6 +55,38 @@ export function mount(root, { query }) {
     startRecommended,
     openMap: () => openDestinations(),
   };
+
+  // ───────── multiplayer (só no modo Supabase) ─────────
+  const roomNameOf = (id) => engine.world.rooms.find((r) => r.id === id)?.name || '';
+  const peersBadge = h('span', { class: 'badge-count', hidden: true }, '0');
+  let friendIds = new Set();
+  let warnedOffline = false;
+  const chat = createChatDock({
+    onSend: (text) => social.sendMessage(text),
+    onOpenPlayer: (username, messageId) => openPlayers({ username, messageId }),
+    onError: (msg) => toast(msg, 4200, 'bad'),
+    onClose: () => canvas.focus({ preventScroll: true }),
+  });
+  const presence = createWorldPresence({
+    backend: getBackend(),
+    engine,
+    profile,
+    getRoomName: roomNameOf,
+    onPeers: (peers) => { peersBadge.textContent = String(peers.length); peersBadge.hidden = peers.length === 0; },
+    onChat: (msg) => chat.push(msg),
+    onEnter: (peer) => { if (friendIds.has(peer.id)) toast(`⭐ ${peer.username} entrou no mundo`); },
+    onStatus: (status, detail) => {
+      playersBtn?.classList.toggle('off', status === 'offline');
+      if (status === 'offline' && !warnedOffline) { warnedOffline = true; toast(detail || 'Sem conexão com o mundo online. Tentando reconectar…', 5000, 'bad'); }
+      if (status === 'online') { if (warnedOffline) toast('Conectado de novo! 🟢'); warnedOffline = false; }
+    },
+  });
+  const loadFriendIds = () => social.listFriends().then((l) => { friendIds = new Set(l.map((f) => f.userId)); }).catch(() => {});
+
+  function openPlayers(start) {
+    if (!presence.enabled) return;
+    openPlayersPanel({ presence, engine, start });
+  }
 
   // ───────── HUD ─────────
   const hudHost = h('button', { class: 'hud-tl', type: 'button', 'aria-label': 'Abrir meu perfil', onclick: () => navigate('/profile') });
@@ -65,7 +105,14 @@ export function mount(root, { query }) {
 
   const soundBtn = h('button', { class: 'btn btn-ghost btn-icon', type: 'button', 'aria-label': 'Som', 'aria-pressed': String(store.state.settings.sound), onclick: () => updateSettings({ sound: !store.state.settings.sound }) },
     store.state.settings.sound ? '🔊' : '🔇');
+  const playersBtn = presence.enabled
+    ? h('button', { class: 'btn btn-pink btn-icon has-badge', type: 'button', 'aria-label': 'Jogadores online', title: 'Jogadores online', onclick: () => openPlayers() }, '👥', peersBadge)
+    : null;
+  const chatBtn = presence.enabled && ONLINE.chat.enabled
+    ? h('button', { class: 'btn btn-orange btn-icon', type: 'button', 'aria-label': 'Conversar (Enter)', title: 'Conversar (Enter)', onclick: () => chat.open() }, '💬')
+    : null;
   const tr = h('div', { class: 'hud-tr' },
+    playersBtn, chatBtn,
     h('button', { class: 'btn btn-sky btn-icon', type: 'button', 'aria-label': 'Destinos e mapa', title: 'Destinos', onclick: () => openDestinations() }, '🗺️'),
     h('button', { class: 'btn btn-mint btn-icon', type: 'button', 'aria-label': 'Atividades', title: 'Atividades', onclick: () => openActivities() }, '📋'),
     soundBtn,
@@ -82,6 +129,7 @@ export function mount(root, { query }) {
   const actLabel = h('small', null, '');
   const actBtn = h('button', { class: 'act-btn', type: 'button', 'aria-label': 'Interagir', onclick: () => engine.interact() }, actIcon, actLabel);
   world.append(hudHost, tr, hint, joystick, actBtn);
+  if (presence.enabled && ONLINE.chat.enabled) world.append(chat.el);
 
   const setTouch = (on) => world.classList.toggle('touch', on);
   setTouch(window.matchMedia('(pointer: coarse)').matches);
@@ -112,9 +160,20 @@ export function mount(root, { query }) {
   offs.push(engine.on('toast', (m) => toast(m)));
   offs.push(engine.on('menu', () => { if (!document.querySelector('.overlay')) openMenu(); }));
 
+  // Enter abre o chat (quando não está digitando nem há janela aberta)
+  const onEnterKey = (e) => {
+    if (e.key !== 'Enter' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!presence.enabled || !ONLINE.chat.enabled || chat.isOpen) return;
+    if (document.querySelector('.overlay') || dialog) return;
+    if (/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(e.target?.tagName || '')) return;
+    e.preventDefault();
+    chat.open();
+  };
+  window.addEventListener('keydown', onEnterKey);
+
   // ───────── store → HUD / motor ─────────
   const unsub = store.subscribe((s, patch) => {
-    if (patch.profile) { drawHud(s.profile); engine.setAvatar(s.profile.avatar); }
+    if (patch.profile) { drawHud(s.profile); engine.setAvatar(s.profile.avatar); presence.refresh({ avatar: s.profile.avatar, xp: s.profile.xp }); }
     if (patch.settings) {
       engine.setReduceMotion(s.settings.reduceMotion);
       soundBtn.textContent = s.settings.sound ? '🔊' : '🔇';
@@ -144,12 +203,13 @@ export function mount(root, { query }) {
     const items = [
       ['btn-yellow', '👤', 'Meu perfil', () => navigate('/profile')],
       ['btn-orange', '🏆', 'Ranking', () => navigate('/ranking')],
+      ...(presence.enabled ? [['btn-pink', '👥', 'Jogadores online', () => openPlayers()]] : []),
       ['btn-sky', '📚', 'Banco de questões', () => navigate('/bank')],
       ['btn-mint', '📝', 'Montar simulado', () => openQuizSetup({ mode: 'simulado' })],
       ['btn-pink', '🎨', 'Meu personagem', () => navigate('/create')],
       ['btn-ghost', '⚙️', 'Configurações', () => openSettings()],
       ['btn-ghost', '🏠', 'Tela inicial', () => navigate('/')],
-      ['btn-red', '🚪', 'Sair da conta', async () => { await logout(); navigate('/', { replace: true }); }],
+      ['btn-red', '🚪', 'Sair da conta', async () => { presence.stop(); await logout(); navigate('/', { replace: true }); }],
     ];
     m = modal({
       title: 'Menu',
@@ -211,12 +271,18 @@ export function mount(root, { query }) {
   if (back) engine.setPlayerPos(back.x, back.y, back.dir);
   engine.start();
   canvas.focus({ preventScroll: true });
+  if (presence.enabled) { presence.start(); loadFriendIds(); }
   const mood = consumeMood();
   if (mood) setTimeout(() => (mood === 'cheer' ? engine.celebrate() : engine.sadFace()), 500);
   if (query.open === 'setup') setTimeout(() => openQuizSetup({ mode: 'enem' }), 350);
 
   return () => {
     document.body.classList.remove('in-world');
+    // indo fazer prova/redação: continua "online" (com a atividade) só na lista; qualquer outro destino: sai do mundo
+    const next = parseHash().path;
+    presence.stop({ away: next === '/quiz' ? 'simulado' : next === '/essay' ? 'redacao' : undefined });
+    window.removeEventListener('keydown', onEnterKey);
+    chat.destroy();
     const snap = engine.snapshot();
     savePlayerPos({ x: engine.player.x, y: engine.player.y, dir: snap.dir });
     engine.stop();

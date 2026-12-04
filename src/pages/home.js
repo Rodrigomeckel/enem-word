@@ -57,7 +57,7 @@ export function mount(root) {
           h('span', { class: 'emoji', 'aria-hidden': 'true' }, m.icon), m.label))),
     ),
     h('footer', { class: 'home-foot' },
-      h('span', null, ' — provas oficiais do ENEM. 2009 - 2024'),
+      h('span', null, 'Questões criadas para treinamento — não são provas oficiais do ENEM.'),
       h('span', null, `v${APP.version}`)),
   );
   root.append(view);

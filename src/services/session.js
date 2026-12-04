@@ -1,7 +1,8 @@
 // Ciclo de vida da sessão: inicialização, login/cadastro/logout e configurações do usuário.
-import { initBackend, getBackend } from './backend.js';
+import { initBackend, getBackend, getBackendIssue } from './backend.js';
 import { store, DEFAULT_SETTINGS } from '../store.js';
 import { STORAGE_KEYS } from '../config.js';
+import { leaveNow } from './presence.js';
 
 function readLocalSettings() {
   try {
@@ -20,7 +21,7 @@ export function applySettingsToDom(settings = store.state.settings) {
 
 export async function bootstrap() {
   const backend = await initBackend();
-  store.set({ backendKind: backend.kind, settings: { ...DEFAULT_SETTINGS, ...readLocalSettings() } });
+  store.set({ backendKind: backend.kind, backendIssue: getBackendIssue(), settings: { ...DEFAULT_SETTINGS, ...readLocalSettings() } });
   applySettingsToDom();
   if (await backend.getUser()) await refreshProfile();
   store.set({ ready: true });
@@ -52,6 +53,7 @@ export async function login(form) {
 }
 
 export async function logout() {
+  if (store.state.backendKind === 'supabase') await leaveNow(); // sai da lista de online antes de perder a sessão
   await getBackend().signOut();
   store.set({ user: null, profile: null });
 }

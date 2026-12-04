@@ -34,7 +34,10 @@ async function main() {
   // eventos de autenticação do Supabase (recuperação de senha, logout em outra aba)
   getBackend().onAuthChange?.((event) => {
     if (event === 'PASSWORD_RECOVERY') navigate('/auth?mode=recovery');
-    if (event === 'SIGNED_OUT' && store.state.user) { store.set({ user: null, profile: null }); navigate('/'); }
+    if (event === 'SIGNED_OUT' && store.state.user) {
+      store.set({ user: null, profile: null });
+      if (store.state.backendKind === 'supabase') location.replace('index.html'); else navigate('/');
+    }
   });
 
   await start();

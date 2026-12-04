@@ -307,7 +307,7 @@ body[data-view]:not([data-view="landing"]):not([data-view="simulado"]) #pomo{dis
             <form class="lg-acc-in" id="lgLoginForm" novalidate>
               <div class="lg-msg" id="lgMsgLogin" role="alert"></div>
               <div class="lg-card lg-fields">
-                <label class="lg-field"><input id="lgUser" type="text" placeholder=" " autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120"><span>Usuário</span></label>
+                <label class="lg-field"><input id="lgUser" type="text" placeholder=" " autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20"><span>Username</span></label>
                 <label class="lg-field"><input id="lgPass" type="password" placeholder=" " autocomplete="current-password" maxlength="72"><span>Senha</span>
                   <button type="button" class="lg-eye" data-eye aria-label="Mostrar senha"></button></label>
               </div>
@@ -404,7 +404,7 @@ body[data-view]:not([data-view="landing"]):not([data-view="simulado"]) #pomo{dis
       <p class="text-base sm:text-lg opacity-80 mb-7 max-w-md">Simulados com cronômetro e cartão-resposta, correção na hora e a lista dos temas que você mais erra, para revisar antes da prova de verdade.</p>
       <div class="flex flex-wrap gap-3">
         <button onclick="enterApp('simulado-setup')" class="px-6 py-3 rounded-full bg-pencil text-white font-semibold shadow-card border-2 border-ink hover:-translate-y-0.5 transition">Fazer um simulado</button>
-        <button onclick="enterApp('banco')" class="px-6 py-3 rounded-full border-2 border-ink dark:border-paper font-semibold hover:bg-ink hover:text-paper dark:hover:bg-paper dark:hover:text-ink transition">Explorar questões</button>
+        <button onclick="playGame()" class="px-6 py-3 rounded-full border-2 border-ink dark:border-paper font-semibold hover:bg-ink hover:text-paper dark:hover:bg-paper dark:hover:text-ink transition">🎮 Jogar com ENEM World</button>
       </div>
       <p id="heroStats" class="font-mono text-xs opacity-70 mt-8"></p>
     </div>
