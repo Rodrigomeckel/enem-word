@@ -12,6 +12,7 @@ const state = {
   profile: null, // ver services/*-backend.js (_profile)
   settings: { ...DEFAULT_SETTINGS },
   backendKind: 'local',
+  backendIssueDetail: '',
   backendIssue: null, // 'schema' | 'load' quando o Supabase está configurado mas não pôde ser usado
 };
 

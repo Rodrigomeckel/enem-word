@@ -273,9 +273,12 @@ export function mount(root, { query }) {
   canvas.focus({ preventScroll: true });
   if (presence.enabled) { presence.start(); loadFriendIds(); }
   else if (store.state.backendIssue) {
-    setTimeout(() => toast('Modo local: o banco do jogo não foi encontrado, então os outros jogadores não aparecem. Rode supabase/schema.sql e 02-online.sql no Supabase e recarregue.', 9000, 'bad'), 1200);
+    const why = store.state.backendIssue === 'schema'
+      ? 'Faltam as tabelas do jogo no Supabase: rode supabase/schema.sql (depois seed.sql e 02-online.sql) no SQL Editor e recarregue.'
+      : `Não consegui conectar ao Supabase (${store.state.backendIssueDetail || 'erro de rede'}). Confira a internet e recarregue.`;
+    setTimeout(() => toast(`Modo local: outros jogadores não aparecem. ${why}`, 12000, 'bad'), 1200);
   }
-  const mood = consumeMood();
+    const mood = consumeMood();
   if (mood) setTimeout(() => (mood === 'cheer' ? engine.celebrate() : engine.sadFace()), 500);
   if (query.open === 'setup') setTimeout(() => openQuizSetup({ mode: 'enem' }), 350);
 

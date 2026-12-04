@@ -5,6 +5,8 @@ import { SUPABASE } from '../config.js';
 let backend = null;
 let issue = null; // por que o Supabase não foi usado (null = tudo certo ou não configurado)
 export const getBackendIssue = () => issue;
+let issueDetail = '';
+export const getBackendIssueDetail = () => issueDetail;
 
 export async function initBackend() {
   if (SUPABASE.url && SUPABASE.anonKey) {
@@ -21,6 +23,7 @@ export async function initBackend() {
       return backend;
     } catch (err) {
       issue = issue || 'load';
+      issueDetail = String(err?.message || err || '').slice(0, 200);
       console.warn('[ENEM WORLD] Supabase indisponível, usando modo local.', err);
     }
   }

@@ -1,5 +1,5 @@
 // Ciclo de vida da sessão: inicialização, login/cadastro/logout e configurações do usuário.
-import { initBackend, getBackend, getBackendIssue } from './backend.js';
+import { initBackend, getBackend, getBackendIssue, getBackendIssueDetail } from './backend.js';
 import { store, DEFAULT_SETTINGS } from '../store.js';
 import { STORAGE_KEYS } from '../config.js';
 import { leaveNow } from './presence.js';
@@ -21,7 +21,7 @@ export function applySettingsToDom(settings = store.state.settings) {
 
 export async function bootstrap() {
   const backend = await initBackend();
-  store.set({ backendKind: backend.kind, backendIssue: getBackendIssue(), settings: { ...DEFAULT_SETTINGS, ...readLocalSettings() } });
+  store.set({ backendKind: backend.kind, backendIssue: getBackendIssue(), backendIssueDetail: getBackendIssueDetail(), settings: { ...DEFAULT_SETTINGS, ...readLocalSettings() } });
   applySettingsToDom();
   if (await backend.getUser()) await refreshProfile();
   store.set({ ready: true });
