@@ -33,6 +33,17 @@ export const NPCS = {
     ],
     chatter: ['Releia em voz alta: o ouvido acha vírgulas.', 'Proposta de intervenção: agente, ação, meio, finalidade e detalhamento.', 'Repertório bom é aquele que dialoga com o tema.'],
   },
+  lojista: {
+    name: 'Dona Lia',
+    avatar: { body: 'fem', skin: 2, hair: 'cacheado', hairColor: 5, top: 'camisa', topColor: 6, bottom: 'saia', bottomColor: 2, accColor: 5, accessories: ['laco'] },
+    lines: ['Bem-vindo à Lojinha! Aqui você troca as moedas que ganha estudando por acessórios para o seu personagem.'],
+    options: [
+      { label: 'Ver a vitrine 🛍️', action: { id: 'shop.open' } },
+      { label: 'Como ganho moedas?', action: { id: 'toast', params: { msg: '🪙 Acertar uma questão vale 5 moedas, errar vale 1, e completar um simulado dá +25. Estude para ganhar mais!' } } },
+      { label: 'Só estou olhando' },
+    ],
+    chatter: ['Hoje a coroa está em destaque! 👑', 'Cada moeda conta: estude e volte aqui!', 'Quer ficar de capa? Combina com a cor dos acessórios.'],
+  },
   treinador: {
     name: 'Coach Rafa',
     avatar: { body: 'masc', skin: 4, hair: 'curto', hairColor: 0, top: 'jaqueta', topColor: 0, bottom: 'calca', bottomColor: 8, accColor: 3, accessories: ['bone', 'relogio'] },

@@ -1,4 +1,4 @@
-// Catálogo de partes do avatar. Futuras peças da loja entram aqui (ou vêm de `shop_items.asset`).
+// Catálogo de partes do avatar. As peças da loja ficam em PREMIUM_ACCESSORIES (preço/descrição: data/shop-items.js).
 
 export const SKIN_TONES = ['#ffdcb8', '#f1c27d', '#d9a066', '#b9794a', '#8d5524', '#5c3a21'];
 export const HAIR_COLORS = ['#1b1b24', '#4a2f1b', '#8b5a2b', '#d6a354', '#e6dcc3', '#b5382f', '#3b6fd6', '#8b4cd6', '#ff7ab6'];
@@ -36,6 +36,20 @@ export const ACCESSORIES = [
   { id: 'fones', nome: 'Fones' },
 ];
 
+// Acessórios da LOJINHA (só aparecem no personagem de quem comprou; o servidor confere — ver supabase/04-loja.sql).
+export const PREMIUM_ACCESSORIES = [
+  { id: 'laco', nome: 'Laço' },
+  { id: 'oculos_sol', nome: 'Óculos escuros' },
+  { id: 'gravata', nome: 'Gravata borboleta' },
+  { id: 'orelhas', nome: 'Orelhas de gatinho' },
+  { id: 'aureola', nome: 'Auréola' },
+  { id: 'capelo', nome: 'Capelo de formatura' },
+  { id: 'capa', nome: 'Capa de herói' },
+  { id: 'coroa', nome: 'Coroa' },
+];
+export const ALL_ACCESSORIES = [...ACCESSORIES, ...PREMIUM_ACCESSORIES];
+export const isPremiumAccessory = (id) => PREMIUM_ACCESSORIES.some((a) => a.id === id);
+
 export const DEFAULT_AVATAR = {
   body: 'masc',
   skin: 2,
@@ -68,7 +82,7 @@ export function sanitizeAvatar(a) {
     bottom: oneOf(src.bottom, BOTTOMS, d.bottom),
     bottomColor: idx(src.bottomColor, CLOTH_COLORS.length, d.bottomColor),
     accColor: idx(src.accColor, CLOTH_COLORS.length, d.accColor),
-    accessories: [...new Set(accs.filter((x) => idOf(ACCESSORIES).includes(x)))],
+    accessories: [...new Set(accs.filter((x) => idOf(ALL_ACCESSORIES).includes(x)))],
   };
 }
 

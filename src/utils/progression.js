@@ -3,9 +3,8 @@ import { addDays } from './format.js';
 
 /** XP/moedas de uma resposta (sem considerar a regra "uma vez por questão por dia"). */
 export function rewardFor(correct) {
-  const xp = REWARDS.answered.xp + (correct ? REWARDS.correctBonus.xp : 0);
-  const coins = REWARDS.answered.coins + (correct ? REWARDS.correctBonus.coins : 0);
-  return { xp, coins };
+  const r = correct ? REWARDS.correct : REWARDS.wrong;
+  return { xp: r.xp, coins: r.coins };
 }
 
 /** Sequência de estudos após estudar em `today`. */

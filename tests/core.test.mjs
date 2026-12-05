@@ -51,20 +51,23 @@ test('responder: XP, moedas, streak, uma recompensa por questão/dia', async () 
   const correct = QUESTIONS.find((x) => x.id === q.id).resposta;
   const r1 = await b.answer({ question: q, choice: correct });
   assert.equal(r1.correct, true);
-  assert.equal(r1.xp, 25);
-  assert.equal(r1.profile.xp, 25);
+  assert.equal(r1.xp, 25); assert.equal(r1.coins, 5);
+  assert.equal(r1.profile.xp, 25); assert.equal(r1.profile.coins, 5);
   assert.equal(r1.profile.streak, 1);
   const r2 = await b.answer({ question: q, choice: correct });
   assert.equal(r2.xp, 0); assert.equal(r2.rewarded, false);
   assert.equal(r2.profile.xp, 25);
 });
 
-test('errar dá só XP de participação', async () => {
+test('errar dá só 2 de XP e 1 moeda', async () => {
   const b = await fresh();
   const [q] = await b.pickQuestions({}, 1);
   const wrong = 'ABCDE'.split('').find((l) => l !== QUESTIONS.find((x) => x.id === q.id).resposta);
   const r = await b.answer({ question: q, choice: wrong });
-  assert.equal(r.correct, false); assert.equal(r.xp, 10);
+  assert.equal(r.correct, false); assert.equal(r.xp, 2); assert.equal(r.coins, 1);
+  assert.equal(r.profile.xp, 2); assert.equal(r.profile.coins, 1);
+  const again = await b.answer({ question: q, choice: wrong }); // mesma questão no mesmo dia: nada de novo
+  assert.equal(again.xp, 0); assert.equal(again.coins, 0);
 });
 
 test('simulado: correção no fim, bônus, resumo por área', async () => {

@@ -24,6 +24,33 @@ function shelfBooks(ctx, rng, x, y, w, h, variant) {
   }
 }
 
+const GOOD_COLORS = ['#ff5fa2', '#ffd23f', '#4fe3a1', '#3fb6ff', '#d96bff', '#ff9f43', '#e94f4f'];
+/** Mercadorias coloridas numa prateleira da lojinha (caixas de presente, chapéus, frascos e sacolas). */
+function shopGoods(ctx, rng, x, y, w, h) {
+  let cx = x + 1;
+  const base = y + h;
+  while (cx < x + w - 8) {
+    const kind = Math.floor(rng() * 4);
+    const col = GOOD_COLORS[Math.floor(rng() * GOOD_COLORS.length)];
+    if (kind === 0) { // caixa de presente
+      R(ctx, col, cx, base - 9, 8, 9); R(ctx, shade(col, -0.25), cx, base - 2, 8, 2);
+      R(ctx, '#fff', cx + 3, base - 9, 2, 9); R(ctx, '#fff', cx, base - 5, 8, 2);
+      cx += 11;
+    } else if (kind === 1) { // chapéu
+      R(ctx, col, cx + 1, base - 9, 6, 6); R(ctx, shade(col, -0.25), cx - 1, base - 3, 10, 3); R(ctx, '#fff', cx + 1, base - 6, 6, 1);
+      cx += 11;
+    } else if (kind === 2) { // frasco
+      R(ctx, '#e9f6ff', cx + 2, base - 12, 3, 4); ellipse(ctx, col, cx + 3.5, base - 4.5, 4, 4.5);
+      R(ctx, 'rgba(255,255,255,.55)', cx + 1, base - 7, 1, 3);
+      cx += 10;
+    } else { // sacola
+      R(ctx, col, cx, base - 11, 7, 11); R(ctx, shade(col, -0.25), cx, base - 11, 7, 2);
+      R(ctx, '#fff', cx + 2, base - 13, 1, 3); R(ctx, '#fff', cx + 4, base - 13, 1, 3);
+      cx += 10;
+    }
+  }
+}
+
 const ART = {
   // ─────────────────────────── estante ───────────────────────────
   bookshelf: {
@@ -422,6 +449,79 @@ const ART = {
       if (o.variant !== 'explore' || reduced) return;
       ctx.fillStyle = `rgba(79,227,161,${0.14 + Math.sin(t * 3) * 0.06})`;
       ctx.fillRect(o.x * T + 6, o.y * T - T + 15, 20, T - 14);
+    },
+  },
+  shopshelf: {
+    top: 1,
+    draw(ctx, o, top) {
+      const W = o.w * T;
+      const H = top + o.h * T;
+      const rng = rngFor(`${o.id}-${o.variant}`);
+      softShadow(ctx, W / 2, H - 2, W / 2 - 2, 5, 0.25);
+      RR(ctx, '#7a3b5c', 1, 2, W - 2, H - 4, 3);              // moldura
+      R(ctx, '#a8557f', 3, 5, W - 6, H - 22);
+      [7, 31].forEach((ry) => {                                 // duas prateleiras com mercadorias
+        R(ctx, '#3b1a2e', 5, ry, W - 10, 22);
+        shopGoods(ctx, rng, 6, ry + 1, W - 12, 20);
+        R(ctx, '#d98bb0', 4, ry + 22, W - 8, 3); R(ctx, '#f2b6d0', 4, ry + 22, W - 8, 1);
+      });
+      R(ctx, '#a8557f', 3, H - 16, W - 6, 13); R(ctx, '#7a3b5c', 3, H - 16, W - 6, 1);   // gavetas
+      for (let x = 6; x < W - 6; x += 16) { R(ctx, '#7a3b5c', x, H - 14, 12, 9); R(ctx, '#ffd23f', x + 5, H - 10, 2, 2); }
+      R(ctx, '#f2b6d0', 1, 2, W - 2, 2);
+    },
+  },
+  shopsign: {
+    top: 1,
+    draw(ctx, o, top) {
+      const W = o.w * T;
+      const H = top + o.h * T;
+      softShadow(ctx, W / 2, H - 1, W / 2 - 4, 3, 0.2);
+      R(ctx, '#7a5a3a', 14, 2, 2, 10); R(ctx, '#7a5a3a', W - 16, 2, 2, 10);   // correntes
+      RR(ctx, '#7a3b5c', 4, 11, W - 8, 34, 5);
+      RR(ctx, '#ffe3ee', 7, 14, W - 14, 28, 3);
+      text(ctx, 'LOJINHA', W / 2, 24, { size: 10, col: '#c2306f', weight: '900' });
+      text(ctx, 'COMPRE AQUI', W / 2, 35, { size: 6, col: '#7a3b5c' });
+    },
+  },
+  counter: {
+    top: 0.6,
+    draw(ctx, o, top) {
+      const W = o.w * T;
+      const H = top + o.h * T;
+      softShadow(ctx, W / 2, H - 2, W / 2 - 3, 5, 0.28);
+      R(ctx, '#7a3b5c', 2, top + 6, W - 4, T - 8);                       // corpo
+      R(ctx, '#a8557f', 4, top + 9, W - 8, T - 14);
+      for (let x = 8; x < W - 20; x += 20) { RR(ctx, '#8d4668', x, top + 11, 16, T - 19, 2); R(ctx, '#f2b6d0', x + 2, top + 13, 12, 1); }
+      R(ctx, '#f2b6d0', 0, top + 1, W, 7); R(ctx, '#ffe3ee', 0, top + 1, W, 2); R(ctx, '#c97aa0', 0, top + 8, W, 2);   // tampo
+      const rx = W - 36;                                                  // caixa registradora
+      R(ctx, '#3b3066', rx, top - 9, 24, 11); R(ctx, '#5a4a9a', rx, top - 9, 24, 3);
+      R(ctx, '#9be7ff', rx + 3, top - 6, 11, 4); text(ctx, '$', rx + 8, top - 4, { size: 5, col: '#14305a' });
+      R(ctx, '#ffd23f', rx + 16, top - 6, 5, 2); R(ctx, '#ff7a45', rx + 16, top - 3, 5, 2);
+      ellipse(ctx, '#ffd23f', 20, top - 1, 5, 3); R(ctx, '#c79a0a', 15, top - 1, 10, 1);   // sininho
+      RR(ctx, '#ffffff', 44, top - 7, 22, 9, 2); text(ctx, 'PAGUE', 55, top - 2.5, { size: 5, col: '#c2306f' });   // plaquinha
+    },
+  },
+  mannequin: {
+    top: 1,
+    draw(ctx, o, top) {
+      const H = top + T;
+      const cx = 16;
+      const v = o.variant || 'crown';
+      const col = { crown: '#e94f4f', cap: '#3fb6ff', ears: '#d96bff', halo: '#f2f2f2', shades: '#4fe3a1' }[v] || '#ff9f43';
+      softShadow(ctx, cx, H - 3, 11, 3.5, 0.28);
+      RR(ctx, '#5a3a1f', cx - 9, H - 7, 18, 5, 2);                       // base
+      R(ctx, '#5a3a1f', cx - 1, H - 22, 2, 16);                          // haste
+      RR(ctx, col, cx - 8, H - 44, 16, 24, 4);                           // tronco
+      R(ctx, shade(col, 0.25), cx - 8, H - 44, 16, 3); R(ctx, shade(col, -0.25), cx - 8, H - 24, 16, 3);
+      R(ctx, shade(col, -0.2), cx + 3, H - 41, 4, 18);
+      R(ctx, '#d9c19a', cx - 2, H - 49, 4, 6);                           // pescoço
+      ellipse(ctx, '#ecd7b0', cx, H - 55, 6, 7);                         // cabeça
+      const hy = H - 55;
+      if (v === 'crown') { R(ctx, '#ffd23f', cx - 6, hy - 8, 12, 4); [-6, -1, 4].forEach((dx) => R(ctx, '#ffd23f', cx + dx, hy - 11, 2, 3)); R(ctx, '#e94f4f', cx - 1, hy - 7, 2, 2); }
+      if (v === 'cap') { R(ctx, '#3a3a5c', cx - 6, hy - 12, 12, 3); R(ctx, '#23233a', cx - 8, hy - 9, 16, 2); R(ctx, '#23233a', cx - 6, hy - 7, 12, 2); R(ctx, '#ffd23f', cx + 7, hy - 9, 1, 7); }
+      if (v === 'ears') { [-6, 3].forEach((dx) => { R(ctx, '#2a2140', cx + dx, hy - 9, 3, 5); R(ctx, '#2a2140', cx + dx + (dx < 0 ? 0 : 1), hy - 11, 2, 2); R(ctx, '#ff9ab8', cx + dx + 1, hy - 7, 1, 2); }); }
+      if (v === 'halo') { R(ctx, '#fff3a0', cx - 5, hy - 13, 10, 2); R(ctx, '#ffd23f', cx - 7, hy - 12, 2, 2); R(ctx, '#ffd23f', cx + 5, hy - 12, 2, 2); R(ctx, '#ffd23f', cx - 5, hy - 10, 10, 2); }
+      if (v === 'shades') { R(ctx, '#15151f', cx - 6, hy - 1, 5, 3); R(ctx, '#15151f', cx + 1, hy - 1, 5, 3); R(ctx, '#15151f', cx - 1, hy - 1, 2, 1); }
     },
   },
   sign: {

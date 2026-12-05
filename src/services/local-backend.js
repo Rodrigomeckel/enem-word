@@ -6,7 +6,8 @@ import { STORAGE_KEYS, REWARDS, ENEM_API, ESSAY } from '../config.js';
 import { publicQuestion } from '../data/questions.js';
 import { bank } from '../data/question-store.js';
 import { EnemApi } from './enem-api.js';
-import { DEFAULT_AVATAR, sanitizeAvatar } from '../data/avatar-parts.js';
+import { DEFAULT_AVATAR, sanitizeAvatar, isPremiumAccessory } from '../data/avatar-parts.js';
+import { SHOP_ITEMS, shopItem, itemForAccessory } from '../data/shop-items.js';
 import { LETTERS } from '../data/areas.js';
 import { dayKey, weekStart, monthStart, pct } from '../utils/format.js';
 import { nextStreak, rewardFor, effectiveStreak, SIMULADO_MIN_FRESH } from '../utils/progression.js';
@@ -120,6 +121,7 @@ export class LocalBackend {
       role: 'player',
       stats: JSON.parse(JSON.stringify(u.stats)),
       achievements: Object.keys(u.achievements),
+      inventory: Object.keys(u.inventory || {}),
       createdAt: u.createdAt,
       demo: !!u.demo,
     };
@@ -200,9 +202,31 @@ export class LocalBackend {
 
   async saveAvatar(avatar) {
     const u = this._need();
-    u.avatar = sanitizeAvatar(avatar);
+    const next = sanitizeAvatar(avatar);
+    // itens da lojinha só podem ser usados por quem comprou (o modo Supabase confere no servidor)
+    const locked = next.accessories.filter((acc) => isPremiumAccessory(acc) && !(u.inventory || {})[itemForAccessory(acc)?.id]);
+    if (locked.length) fail('Você ainda não comprou este item na lojinha.');
+    u.avatar = next;
     this._save();
     return this._profile(u);
+  }
+
+  // ───── lojinha ─────
+  async listShop() {
+    return SHOP_ITEMS.map(({ id, categoria, nome, preco, acc, icon, desc }) => ({ id, categoria, nome, preco, acc, icon, desc }));
+  }
+
+  async buyItem(itemId) {
+    const u = this._need();
+    const it = shopItem(itemId);
+    if (!it) fail('Item não encontrado.');
+    u.inventory ||= {};
+    if (u.inventory[it.id]) fail('Você já tem este item.');
+    if (u.coins < it.preco) fail(`Moedas insuficientes: faltam ${it.preco - u.coins}.`);
+    u.coins -= it.preco;
+    u.inventory[it.id] = 1;
+    this._save();
+    return { itemId: it.id, preco: it.preco, profile: this._profile(u) };
   }
 
   async getSettings() { return { ...(this._me()?.settings || {}) }; }

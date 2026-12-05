@@ -57,7 +57,7 @@ dev/                   prévias de sprites e mundo (ferramentas de desenvolvimen
 - **Sem compras com dinheiro real.** Moedas só se ganham estudando.
 
 ## Regras de recompensa
-10 XP + 2 moedas por questão; +15 XP/+3 por acerto; simulado concluído com ≥ 5 respostas novas no dia: +50 XP/+25.
+**Errar: 2 XP + 1 moeda. Acertar: 25 XP + 5 moedas.** Simulado concluído com ≥ 5 respostas novas no dia: +50 XP/+25.
 Uma recompensa por questão por dia (anti-farm). Nível deriva só do XP (0/100/300/700/1500/3000/6000/10000).
 
 ## Questões oficiais do ENEM (API)
@@ -117,7 +117,7 @@ pathfinding, click-to-move, NPCs, objetos interativos; treino, simulado e modo E
 resultado; XP/níveis/moedas/sequência; conquistas; perfil com radar por área e recomendação "ESTUDAR AGORA"; ranking
 semanal/mensal/geral; banco de questões com filtros; backend duplo e schema SQL completo.
 
-**Falta / próximas etapas:** loja e quarto personalizável (tabelas prontas), desafio diário, painel admin e importador
+**Falta / próximas etapas:** quarto personalizável (tabelas prontas), mais itens na loja, desafio diário, painel admin e importador
 de questões, mais conquistas, multiplayer/chat (Supabase Realtime via `presence.js`), banco com questões oficiais
 (com fonte e ano verificados), mais sprites de roupa, testes E2E automatizados, imagens nas questões (Storage).
 
@@ -128,7 +128,7 @@ de questões, mais conquistas, multiplayer/chat (Supabase Realtime via `presence
 Quem tem conta vê os outros jogadores cadastrados andando no mundo, em tempo real, e pode conversar, adicionar amigos, bloquear e denunciar.
 Só funciona no modo Supabase (no modo local os botões 👥/💬 nem aparecem).
 
-**Instalar (uma vez):** no SQL Editor do Supabase rode, nesta ordem, `supabase/01-login.sql` → `supabase/schema.sql` → `supabase/02-online.sql`
+**Instalar (uma vez):** no SQL Editor do Supabase rode, nesta ordem, `supabase/01-login.sql` → `supabase/schema.sql` → `supabase/02-online.sql` → `supabase/04-loja.sql`
 (todos podem ser rodados de novo sem problema). Depois, em *Realtime → Settings*, desligue o acesso público se a opção existir
 (o jogo usa canais **privados**, protegidos por políticas em `realtime.messages`). Teste abrindo duas contas em dois navegadores.
 
@@ -151,3 +151,20 @@ Só funciona no modo Supabase (no modo local os botões 👥/💬 nem aparecem).
 - Cada movimento é enviado a todos do mesmo mundo: confira os limites de mensagens por segundo do seu plano do Supabase
   antes de lotar os mundos (reduza a capacidade do shard se necessário).
 - O chat aberto a menores exige moderação ativa; revise as denúncias com frequência.
+
+## Lojinha
+Sala nova no mapa (sul da Redação, entrada pelo **Hall da Fama**): a vendedora **Dona Lia**, prateleiras, balcão e manequins.
+Toque no balcão, nas prateleiras ou converse com a Dona Lia para abrir a vitrine; também há **Menu → Ir à Lojinha**.
+Hoje a loja vende 8 **acessórios** para o personagem (laço, óculos escuros, gravata borboleta, orelhas de gatinho, auréola,
+capelo, capa de herói e coroa), de 40 a 300 moedas. Itens comprados aparecem em *Meu personagem → Acessórios* (🛍️).
+
+**Instalar no Supabase:** rode `supabase/schema.sql` atualizado (muda as recompensas) e depois `supabase/04-loja.sql` (idempotente).
+O navegador nunca altera moedas nem inventário: a compra é a função `buy_item` (preço e saldo do banco, linha do perfil travada
+contra compras simultâneas, registro em `shop_purchases`) e um gatilho impede vestir item que a conta não comprou.
+
+**Criar um item novo:** 1) desenhe a peça em `game/avatar-renderer.js` e registre o id em `PREMIUM_ACCESSORIES` (`data/avatar-parts.js`);
+2) adicione-o em `data/shop-items.js`; 3) `npm run gen:loja` e rode `supabase/04-loja.sql` de novo. Um teste falha se o SQL e o
+catálogo do jogo divergirem. Para tirar um item da vitrine: `update shop_items set ativo = false where id = '...';`.
+
+**Economia:** errar = 1 moeda, acertar = 5, simulado completo = +25 (`REWARDS` em `src/config.js` e `_apply_answer` em `schema.sql`,
+sempre juntos). Um teste confere que os dois batem.

@@ -5,7 +5,7 @@
 //
 // `ctx` é fornecido pela página do mundo (ver pages/world.js):
 //   navigate(path) • toast(msg) • startQuiz(opts) • openQuizSetup(opts) • startRecommended()
-//   openMap() • engine (GameEngine)
+//   openMap() • openShop() • engine (GameEngine)
 
 import { STUDY_TIPS } from '../data/npcs.js';
 
@@ -33,7 +33,8 @@ registerAction('quiz.start', (p, ctx) => ctx.startQuiz(p));
 registerAction('quiz.setup', (p, ctx) => ctx.openQuizSetup(p));
 registerAction('quiz.recommended', (_p, ctx) => ctx.startRecommended());
 registerAction('nav', (p, ctx) => ctx.navigate(p.to));
-registerAction('toast', (p, ctx) => ctx.toast(p.msg));
+registerAction('toast', (p, ctx) => ctx.toast(p.msg, 6500));
+registerAction('shop.open', (_p, ctx) => ctx.openShop());
 registerAction('ui.explore', (_p, ctx) => ctx.openMap());
 registerAction('tip.show', (_p, ctx) => {
   ctx.toast(`💡 ${STUDY_TIPS[Math.floor(Math.random() * STUDY_TIPS.length)]}`, 6000);

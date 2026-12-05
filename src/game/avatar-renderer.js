@@ -137,6 +137,12 @@ function paint(ctx, a, dir, frame, pose) {
   const legR = walking && frame === 2 ? 1 : 0;
   const swing = walking ? [1, 0, -1, 0][frame % 4] : 0; // balanço dos braços
 
+  // ───────── capa (atrás do corpo; de costas ela cobre o tronco — ver mais abaixo) ─────────
+  if (has('capa') && !back) {
+    if (side) { r(2, 12 + uy, 5, 9, acD); r(2, 12 + uy, 5, 1, ac); r(2, 20, 5, 1, shade(ac, -0.45)); }
+    else { r(3, 12 + uy, 10, 9, acD); r(3, 12 + uy, 1, 9, ac); r(12, 12 + uy, 1, 9, ac); r(3, 20, 10, 1, shade(ac, -0.45)); }
+  }
+
   // ───────── pernas / calçados ─────────
   const legX = side ? [5, 8] : [4, 9];
   const legW = side ? 3 : 3;
@@ -273,6 +279,19 @@ function paint(ctx, a, dir, frame, pose) {
     r(12, 15 + uy, 1, 4, acD);
   }
 
+  // capa (de costas: cobre o tronco) e gola/fecho (de frente)
+  if (has('capa')) {
+    if (back) {
+      r(3, 12 + uy, 10, 9, ac); r(3, 12 + uy, 10, 1, shade(ac, 0.22)); r(3, 20, 10, 1, shade(ac, -0.45));
+      r(6, 14 + uy, 1, 6, acD); r(9, 14 + uy, 1, 6, acD);
+    } else if (!side) { r(5, 12 + uy, 6, 1, ac); r(7, 12 + uy, 2, 1, '#ffd23f'); }
+  }
+  // gravata borboleta
+  if (has('gravata') && !back) {
+    if (side) { r(8, 12 + uy, 3, 2, ac); r(9, 12 + uy, 1, 2, acD); }
+    else { r(5, 12 + uy, 2, 2, ac); r(9, 12 + uy, 2, 2, ac); r(7, 12 + uy, 2, 2, acD); r(5, 12 + uy, 1, 1, shade(ac, 0.3)); r(10, 12 + uy, 1, 1, shade(ac, 0.3)); }
+  }
+
   // ───────── pescoço e cabeça ─────────
   r(7, 12 + uy + hy - 0, 2, 1, skinD);
   const hx = 4;
@@ -318,6 +337,11 @@ function paint(ctx, a, dir, frame, pose) {
         ctx.strokeRect(8.5, ey - 0.5, 2, 2);
         r(7, ey, 2, 1, acD);
       }
+      if (has('oculos_sol')) {
+        r(4, ey - 1, 3, 2, '#15151f'); r(9, ey - 1, 3, 2, '#15151f'); r(7, ey - 1, 2, 1, '#15151f');
+        r(3, ey - 1, 1, 1, '#15151f'); r(12, ey - 1, 1, 1, '#15151f');
+        r(4, ey - 1, 1, 1, '#6a6a8f'); r(9, ey - 1, 1, 1, '#6a6a8f');
+      }
     } else {
       // perfil (olhando para a direita)
       if (happy) { r(9, ey + 1, 1, 1, EYE); r(10, ey, 1, 1, EYE); }
@@ -334,6 +358,9 @@ function paint(ctx, a, dir, frame, pose) {
         ctx.lineWidth = 1;
         ctx.strokeRect(9.5, ey - 0.5, 2, 2);
         r(5, ey, 4, 1, acD);
+      }
+      if (has('oculos_sol')) {
+        r(9, ey - 1, 3, 2, '#15151f'); r(5, ey - 1, 4, 1, '#15151f'); r(9, ey - 1, 1, 1, '#6a6a8f');
       }
     }
   }
@@ -356,6 +383,44 @@ function paint(ctx, a, dir, frame, pose) {
     if (!back && !side) r(4, headY + 2, 8, 1, acD); // aba
     if (side) r(10, headY + 1, 4, 1, acD);
     if (back) r(6, headY + 1, 4, 1, acD);
+  }
+
+  // ───────── acessórios da lojinha (cabeça) ─────────
+  if (has('laco')) { // laço rosa na lateral da cabeça
+    const bx = side ? 4 : 10; const by = headY - 1;
+    r(bx, by, 3, 3, '#ff5fa2'); r(bx + 1, by + 1, 1, 1, '#c92a74'); r(bx, by, 1, 1, '#ff9ccb');
+  }
+  if (has('orelhas')) { // orelhas de gatinho na cor do cabelo
+    const ear = (x, flip) => { // x = canto esquerdo da orelha; flip = orelha direita (ponta para fora)
+      r(x, headY - 1, 3, 1, hair);
+      r(x + (flip ? 1 : 0), headY - 2, 2, 1, hair);
+      r(x + (flip ? 2 : 0), headY - 3, 1, 1, hair);
+      if (!back) r(x + 1, headY - 1, 1, 1, '#ff9ab8');
+    };
+    if (side) { r(6, headY - 1, 3, 1, hair); r(7, headY - 2, 2, 1, hair); r(8, headY - 3, 1, 1, hair); r(7, headY - 1, 1, 1, '#ff9ab8'); }
+    else { ear(4, false); ear(9, true); }
+  }
+  if (has('aureola')) { // auréola flutuando acima da cabeça
+    r(5, headY - 4, 6, 1, '#fff3a0'); r(4, headY - 3, 1, 1, '#ffd23f'); r(11, headY - 3, 1, 1, '#ffd23f'); r(5, headY - 2, 6, 1, '#ffd23f');
+  }
+  if (has('capelo')) { // capelo de formatura com borla dourada
+    const cap = '#23233a'; const capL = '#3a3a5c'; const gold = '#ffd23f';
+    if (side) {
+      r(5, headY - 3, 7, 1, capL); r(3, headY - 2, 11, 1, cap); r(5, headY - 1, 7, 2, cap); r(3, headY - 2, 11, 1, capL);
+      r(3, headY - 2, 1, 4, gold);
+    } else {
+      r(4, headY - 3, 8, 1, capL); r(2, headY - 2, 12, 1, cap); r(4, headY - 1, 8, 2, cap); r(2, headY - 2, 12, 1, capL);
+      r(7, headY - 4, 2, 1, gold); r(13, headY - 2, 1, 4, gold); r(13, headY + 2, 1, 1, '#c79a0a');
+    }
+  }
+  if (has('coroa')) { // coroa de ouro com joia
+    const g = '#ffd23f'; const gD = '#c79a0a';
+    if (side) {
+      r(5, headY - 1, 7, 2, g); r(5, headY, 7, 1, gD); r(5, headY - 2, 1, 1, g); r(8, headY - 3, 1, 2, g); r(11, headY - 2, 1, 1, g); r(9, headY, 1, 1, '#e94f4f');
+    } else {
+      r(4, headY - 1, 8, 2, g); r(4, headY, 8, 1, gD); r(4, headY - 2, 1, 1, g); r(7, headY - 3, 2, 2, g); r(11, headY - 2, 1, 1, g);
+      r(5, headY - 1, 1, 1, shade(g, 0.4)); if (!back) r(7, headY, 2, 1, '#e94f4f');
+    }
   }
 }
 

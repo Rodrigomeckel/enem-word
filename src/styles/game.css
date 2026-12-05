@@ -145,3 +145,20 @@ body.in-world .toasts { bottom: calc(120px + var(--safe-b)); }
   .hud-tr { flex-direction: column; align-items: flex-end; }
   .hud-tl { max-width: calc(100% - 76px); }
 }
+
+/* ───────── Lojinha ───────── */
+.shop-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-bottom: 4px; }
+.shop-bal { display: flex; align-items: baseline; gap: 10px; padding: 8px 14px; border: 3px solid var(--line); border-radius: 14px; background: #120d36; }
+.shop-bal span { color: var(--muted); font-weight: 800; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+.shop-bal b { font-size: 1.35rem; color: var(--yellow); }
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.shop-card { display: grid; grid-template-columns: 96px 1fr; gap: 10px; padding: 10px; border: 3px solid var(--line); border-radius: 16px; background: #120d36; }
+.shop-card.owned { border-color: #1d9d6c; }
+.shop-prev { display: grid; place-items: center; border-radius: 12px; background: linear-gradient(180deg, #3a2b78, #281d58); min-height: 130px; }
+.shop-prev canvas { image-rendering: pixelated; max-width: 100%; height: auto; }
+.shop-info { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.shop-info h4 { margin: 0; font-size: 1rem; }
+.shop-buy { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.shop-price { font-weight: 900; color: var(--yellow); }
+.shop-tag { font-weight: 900; color: var(--mint); font-size: .85rem; }
+@media (max-width: 520px) { .shop-grid { grid-template-columns: 1fr; } }

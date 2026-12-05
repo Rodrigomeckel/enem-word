@@ -64,6 +64,13 @@ export async function saveAvatar(avatar) {
   return profile;
 }
 
+/** Compra um item da lojinha; atualiza moedas/inventário no perfil em memória. */
+export async function buyShopItem(itemId) {
+  const r = await getBackend().buyItem(itemId);
+  store.set({ profile: r.profile });
+  return r;
+}
+
 /** Atualiza configurações (persistência imediata local + best-effort no backend). */
 export function updateSettings(patch) {
   const settings = { ...store.state.settings, ...patch };

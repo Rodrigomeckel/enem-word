@@ -262,8 +262,9 @@ begin
   select * into k from public.question_keys where question_id = p_qid;
   v_ok := (p_choice = k.resposta);
   v_rew := not exists (select 1 from public.user_answers a where a.user_id = p_uid and a.question_id = p_qid and a.day = v_today and a.rewarded);
-  v_xp := case when v_rew then 10 + case when v_ok then 15 else 0 end else 0 end;
-  v_coins := case when v_rew then 2 + case when v_ok then 3 else 0 end else 0 end;
+  -- ERRAR: 2 XP e 1 moeda. ACERTAR: 25 XP e 5 moedas. (mantenha igual a REWARDS em src/config.js)
+  v_xp := case when v_rew then case when v_ok then 25 else 2 end else 0 end;
+  v_coins := case when v_rew then case when v_ok then 5 else 1 end else 0 end;
 
   insert into public.user_answers (user_id, question_id, choice, correct, rewarded, day, mode, simulado_id)
   values (p_uid, p_qid, p_choice, v_ok, v_rew, v_today, p_mode, p_sim);

@@ -42,11 +42,14 @@ export function buildWorld() {
 
   // Ala leste: Sala de Redação (liga ao pátio por uma porta dupla)
   room('redacao', 'Sala de Redação', '✍️', 42, 10, 10, 7, 'essay');
+  // Lojinha: abaixo da Redação, ligada ao Hall da Fama por uma porta dupla
+  room('loja', 'Lojinha', '🛍️', 42, 18, 10, 7, 'shop');
 
   const door = (x, y) => { tiles[y][x] = { k: 'door', s: 'door' }; };
   [7, 8, 20, 21, 33, 34].forEach((x) => door(x, 9));
   [7, 8, 20, 21, 28, 29, 36, 37].forEach((x) => door(x, 17));
   [12, 13].forEach((y) => { door(40, y); door(41, y); });
+  [20, 21].forEach((y) => { door(40, y); door(41, y); }); // Hall da Fama → Lojinha
 
   const objects = [];
   let n = 0;
@@ -105,6 +108,7 @@ export function buildWorld() {
   add('trophy', 37, 21, 1, 1, { label: 'Troféu', icon: '🏆', prompt: 'Ver ranking', action: { id: 'nav', params: { to: '/ranking' } } });
   add('banner', 35, 18, 1, 1, {});
   add('banner', 39, 18, 1, 1, {});
+  add('sign', 39, 19, 1, 1, { text: 'LOJINHA →' });
   add('plant', 35, 24);
   add('plant', 39, 24);
 
@@ -117,6 +121,22 @@ export function buildWorld() {
   add('rug', 44, 12, 6, 3, { blocks: false, variant: 0, layer: 'floor' });
   add('plant', 42, 15);
   add('plant', 51, 15);
+
+  // ── Lojinha ──
+  const shopAct = { id: 'shop.open' };
+  add('shopshelf', 42, 18, 2, 1, { variant: 0, label: 'Prateleira', icon: '🛍️', prompt: 'Ver a vitrine', action: shopAct });
+  add('shopshelf', 44, 18, 2, 1, { variant: 1, label: 'Prateleira', icon: '🛍️', prompt: 'Ver a vitrine', action: shopAct });
+  add('shopsign', 46, 18, 2, 1, {});
+  add('shopshelf', 48, 18, 2, 1, { variant: 2, label: 'Prateleira', icon: '🛍️', prompt: 'Ver a vitrine', action: shopAct });
+  add('shopshelf', 50, 18, 2, 1, { variant: 3, label: 'Prateleira', icon: '🛍️', prompt: 'Ver a vitrine', action: shopAct });
+  add('mannequin', 43, 20, 1, 1, { variant: 'crown' });
+  add('mannequin', 50, 20, 1, 1, { variant: 'cap' });
+  add('counter', 45, 21, 5, 1, { label: 'Balcão', icon: '🛍️', prompt: 'Comprar com suas moedas', action: shopAct });
+  add('rug', 44, 22, 6, 2, { blocks: false, variant: 1, layer: 'floor' });
+  add('mannequin', 42, 23, 1, 1, { variant: 'ears' });
+  add('mannequin', 51, 23, 1, 1, { variant: 'halo' });
+  add('plant', 42, 24);
+  add('plant', 51, 24);
 
   // ── Pátio ──
   add('fountain', 19, 12, 3, 3, {});
@@ -136,6 +156,7 @@ export function buildWorld() {
     { id: 'professora', kind: 'npc', npc: 'professora', x: 33, y: 4, dir: 'down', radius: 2 },
     { id: 'treinador', kind: 'npc', npc: 'treinador', x: 30, y: 21, dir: 'down', radius: 1 },
     { id: 'revisor', kind: 'npc', npc: 'revisor', x: 47, y: 15, dir: 'up', radius: 1 },
+    { id: 'lojista', kind: 'npc', npc: 'lojista', x: 47, y: 20, dir: 'down', radius: 0 },
     { id: 'aluno-1', kind: 'student', seed: 11, x: 8, y: 13, radius: 4 },
     { id: 'aluno-2', kind: 'student', seed: 23, x: 25, y: 15, radius: 4 },
     { id: 'aluno-3', kind: 'student', seed: 37, x: 34, y: 12, radius: 3 },

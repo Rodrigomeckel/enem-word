@@ -17,9 +17,11 @@ export const SUPABASE = {
 
 // Recompensas. ATENÇÃO: mantenha em sincronia com as funções SQL (supabase/schema.sql),
 // pois no modo Supabase quem calcula XP é o servidor.
+// Recompensa por resposta (1ª vez no dia por questão). ERRAR dá pouco: 2 XP e 1 moeda; ACERTAR dá bem mais.
+// Atenção: o servidor (supabase/schema.sql → _apply_answer) usa os mesmos números — mude os dois juntos.
 export const REWARDS = {
-  answered: { xp: 10, coins: 2 },
-  correctBonus: { xp: 15, coins: 3 },
+  wrong: { xp: 2, coins: 1 },
+  correct: { xp: 25, coins: 5 },
   simuladoDone: { xp: 50, coins: 25 },
 };
 

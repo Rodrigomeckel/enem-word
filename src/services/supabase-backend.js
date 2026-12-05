@@ -91,7 +91,7 @@ export class SupabaseBackend {
   }
 
   // ───── perfil ─────
-  _normalize(p, statsRows = [], achRows = []) {
+  _normalize(p, statsRows = [], achRows = [], invRows = []) {
     const stats = {};
     for (const r of statsRows) stats[r.materia] = { area: r.area, answered: r.answered, correct: r.correct };
     return {
@@ -112,6 +112,7 @@ export class SupabaseBackend {
       role: p.role,
       stats,
       achievements: achRows.map((r) => r.achievement_id),
+      inventory: invRows.map((r) => r.item_id),
       createdAt: p.created_at,
     };
   }
@@ -119,12 +120,14 @@ export class SupabaseBackend {
   async loadProfile() {
     const user = await this.getUser();
     if (!user) throw new Error('Você precisa entrar para continuar.');
-    const [p, stats, ach] = await Promise.all([
+    const [p, stats, ach, inv] = await Promise.all([
       this.sb.from('profiles').select('*').eq('id', user.id).single().then(ok),
       this.sb.from('user_stats').select('area,materia,answered,correct').eq('user_id', user.id).then(ok),
       this.sb.from('user_achievements').select('achievement_id').eq('user_id', user.id).then(ok),
+      // inventário da lojinha: se o SQL 04-loja.sql ainda não foi rodado, segue sem itens em vez de quebrar o jogo
+      this.sb.from('inventory').select('item_id').eq('user_id', user.id).then(({ data, error }) => (error ? [] : data)),
     ]);
-    this.cache = { ...this._normalize(p, stats, ach), email: user.email };
+    this.cache = { ...this._normalize(p, stats, ach, inv), email: user.email };
     return JSON.parse(JSON.stringify(this.cache));
   }
 
@@ -132,6 +135,17 @@ export class SupabaseBackend {
     const user = await this.getUser();
     ok(await this.sb.from('profiles').update({ avatar: sanitizeAvatar(avatar) }).eq('id', user.id));
     return this.loadProfile();
+  }
+
+  // ───── lojinha (o servidor decide: preço, saldo e posse — ver supabase/04-loja.sql) ─────
+  async listShop() {
+    const rows = ok(await this.sb.from('shop_items').select('id,categoria,nome,preco_moedas,dados').eq('ativo', true).order('preco_moedas'));
+    return rows.map((r) => ({ id: r.id, categoria: r.categoria, nome: r.nome, preco: r.preco_moedas, acc: r.dados?.acc ?? null, icon: r.dados?.icon ?? '🛍️', desc: r.dados?.desc ?? '' }));
+  }
+
+  async buyItem(itemId) {
+    const r = ok(await this.sb.rpc('buy_item', { p_item_id: itemId }));
+    return { itemId: r.item_id, preco: r.preco, profile: await this.loadProfile() };
   }
 
   async getSettings() {

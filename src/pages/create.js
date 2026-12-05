@@ -8,8 +8,9 @@ import { toast, withBusy } from '../components/ui.js';
 import { sfx } from '../services/sfx.js';
 import {
   BODIES, HAIR_STYLES, TOPS, BOTTOMS, ACCESSORIES, SKIN_TONES, HAIR_COLORS, CLOTH_COLORS,
-  sanitizeAvatar, randomAvatar,
+  sanitizeAvatar, randomAvatar, PREMIUM_ACCESSORIES, isPremiumAccessory,
 } from '../data/avatar-parts.js';
+import { shopItem } from '../data/shop-items.js';
 
 const POSES = [
   ['idle', 'Parado'], ['walk', 'Andando'], ['interact', 'Interagindo'],
@@ -23,6 +24,8 @@ export function mount(root, { query }) {
   const first = query.first === '1';
   const next = query.next && query.next.startsWith('/') ? query.next : '/world';
   let a = sanitizeAvatar(profile.avatar);
+  // peças da Lojinha que esta conta já comprou (as outras nem aparecem aqui)
+  const boughtAccessories = () => PREMIUM_ACCESSORIES.filter((o) => (profile.inventory || []).some((id) => shopItem(id)?.acc === o.id));
   let dir = 'down';
   let pose = 'idle';
   let tab = 'body';
@@ -66,14 +69,16 @@ export function mount(root, { query }) {
         section('Cor da parte de baixo', swatches(CLOTH_COLORS, 'bottomColor', 'Cor da roupa de baixo')),
       ],
       acc: [
-        section('Acessórios', h('div', { class: 'chips', role: 'group', 'aria-label': 'Acessórios' },
-          ACCESSORIES.map((o) => {
-            const on = a.accessories.includes(o.id);
-            return h('button', {
-              type: 'button', class: `chip-btn${on ? ' on' : ''}`, 'aria-pressed': String(on),
-              onclick: () => set({ accessories: on ? a.accessories.filter((x) => x !== o.id) : [...a.accessories, o.id] }),
-            }, o.nome);
-          }))),
+        section('Acessórios', h('div', null,
+          h('div', { class: 'chips', role: 'group', 'aria-label': 'Acessórios' },
+            [...ACCESSORIES, ...boughtAccessories()].map((o) => {
+              const on = a.accessories.includes(o.id);
+              return h('button', {
+                type: 'button', class: `chip-btn${on ? ' on' : ''}`, 'aria-pressed': String(on),
+                onclick: () => set({ accessories: on ? a.accessories.filter((x) => x !== o.id) : [...a.accessories, o.id] }),
+              }, isPremiumAccessory(o.id) ? `🛍️ ${o.nome}` : o.nome);
+            })),
+          h('p', { class: 'pl-note', style: { marginTop: '10px' } }, boughtAccessories().length ? '🛍️ = comprado na Lojinha. Tem mais lá!' : 'Quer mais? Compre acessórios novos na Lojinha do mundo com as suas moedas. 🛍️'))),
         section('Cor dos acessórios', swatches(CLOTH_COLORS, 'accColor', 'Cor do acessório')),
       ],
     }[tab];

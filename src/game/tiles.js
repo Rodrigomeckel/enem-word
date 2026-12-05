@@ -13,6 +13,7 @@ export const STYLES = {
   arena: { a: '#2d54a8', b: '#264a98', line: '#e9eefc', wall: '#2b3d8f', wain: '#1f2d70', trim: '#ff7a45', glow: '#cfe0ff' },
   fame:  { a: '#2b2050', b: '#251b45', line: '#d4a73a', wall: '#3b1f5e', wain: '#2c1747', trim: '#f2c14e', glow: '#ffe9a8' },
   essay: { a: '#efe3c0', b: '#e4d5a8', line: '#c9b783', wall: '#3b5aa8', wain: '#2d4688', trim: '#ffd23f', glow: '#fff3c4' },
+  shop:  { a: '#f7ead8', b: '#efd9c1', line: '#dcbd9f', wall: '#e0577f', wain: '#b8406a', trim: '#ffe08a', glow: '#ffd2b0' },
   door:  { a: '#d7b27a', b: '#c9a36a', line: '#a98350', wall: '#5b3f8c', wain: '#46306f', trim: '#e9b872', glow: '#ffd9a0' },
 };
 
@@ -100,6 +101,12 @@ function floorTile(ctx, st, style, tx, ty) {
       R(ctx, 'rgba(63,120,200,.28)', 0, 10, T, 1); R(ctx, 'rgba(63,120,200,.28)', 0, 22, T, 1);
       if (tx % 4 === 0) R(ctx, 'rgba(220,80,100,.35)', 6, 0, 1, T);
       break;
+    case 'shop': // piso xadrez creme com brilho
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) R(ctx, (i + j + tx + ty) % 2 ? S.b : S.a, i * 16, j * 16, 16, 16);
+      R(ctx, S.line, 0, 0, T, 1); R(ctx, S.line, 0, 0, 1, T);
+      R(ctx, 'rgba(255,255,255,.6)', 3, 3, 4, 1);
+      if (h % 7 === 0) { R(ctx, '#ffd2e4', 22, 20, 2, 2); R(ctx, '#ffd2e4', 21, 21, 4, 1); }
+      break;
     case 'door':
       R(ctx, S.a, 0, 0, T, T);
       for (let i = 0; i < 4; i++) R(ctx, S.line, 0, i * 8, T, 1);
@@ -117,6 +124,9 @@ function wallFace(ctx, style, tx, ty, win) {
   R(ctx, shade(S.wall, 0.22), 0, 0, T, 3);
   R(ctx, shade(S.wall, -0.18), 0, 3, T, 1);
   const brick = style === 'plaza';
+  if (style === 'shop') { // toldo listrado rosa e creme
+    for (let x = 0; x < T; x += 8) if (Math.floor((tx * T + x) / 8) % 2) R(ctx, '#fff1f5', x, 4, 8, 15);
+  }
   for (let y = 5; y < 20; y += 5) {
     if (brick) {
       R(ctx, 'rgba(0,0,0,.14)', 0, y, T, 1);

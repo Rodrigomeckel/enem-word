@@ -22,6 +22,7 @@ import { getBackend } from '../services/backend.js';
 import * as social from '../services/social.js';
 import { ONLINE } from '../config.js';
 import { openImportOfficial } from '../components/import-official.js';
+import { openShop } from '../components/shop.js';
 
 export function mount(root, { query }) {
   document.body.classList.add('in-world');
@@ -55,6 +56,7 @@ export function mount(root, { query }) {
     openQuizSetup: (o) => openQuizSetup(o),
     startRecommended,
     openMap: () => openDestinations(),
+    openShop: () => openShop(),
   };
 
   // ───────── multiplayer (só no modo Supabase) ─────────
@@ -204,6 +206,7 @@ export function mount(root, { query }) {
     const items = [
       ['btn-yellow', '👤', 'Meu perfil', () => navigate('/profile')],
       ['btn-orange', '🏆', 'Ranking', () => navigate('/ranking')],
+      ['btn-pink', '🛍️', 'Ir à Lojinha', () => engine.travelTo('loja')],
       ...(presence.enabled ? [['btn-pink', '👥', 'Jogadores online', () => openPlayers()]] : []),
       ['btn-sky', '📚', 'Banco de questões', () => navigate('/bank')],
       ['btn-mint', '📝', 'Montar simulado', () => openQuizSetup({ mode: 'simulado' })],
@@ -245,7 +248,7 @@ export function mount(root, { query }) {
       m.close();
       engine.walkToTile(tx, ty);
     });
-    const blurb = { biblioteca: 'Estudos e conteúdos', laboratorio: 'Ciências da Natureza', matematica: 'Questões de Matemática', escola: 'Pátio principal', humanas: 'História, Geografia, Filosofia…', linguagens: 'Português, Literatura, Inglês', arena: 'Simulados e desafios', hall: 'Ranking dos estudantes' };
+    const blurb = { biblioteca: 'Estudos e conteúdos', laboratorio: 'Ciências da Natureza', matematica: 'Questões de Matemática', escola: 'Pátio principal', humanas: 'História, Geografia, Filosofia…', linguagens: 'Português, Literatura, Inglês', arena: 'Simulados e desafios', hall: 'Ranking dos estudantes', redacao: 'Escreva e corrija redações', loja: 'Acessórios para o personagem' };
     const list = h('div', { class: 'dest-grid' }, engine.world.rooms.map((r) => h('button', {
       class: 'dest', type: 'button', onclick: () => { m.close(); engine.travelTo(r.id); },
     }, h('span', { class: 'ico' }, r.icon), h('span', null, r.name, h('small', null, blurb[r.id] || '')))));
