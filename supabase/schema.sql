@@ -249,7 +249,10 @@ grant execute on function public.email_for_username(text) to anon, authenticated
 create or replace function public._apply_answer(p_uid uuid, p_qid bigint, p_choice text, p_mode text, p_sim uuid)
 returns table (correct boolean, rewarded boolean, xp integer, coins integer, resposta text, explicacao text)
 language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
 declare
+  -- (as colunas de saída xp/coins/correct… têm o mesmo nome das colunas de profiles/user_answers: use_column evita
+  --  o erro 'column reference "xp" is ambiguous' em `update profiles set xp = xp + …`)
   k public.question_keys; q public.questions;
   v_ok boolean; v_rew boolean; v_xp int; v_coins int; v_today date := public.today_br(); prof public.profiles;
 begin

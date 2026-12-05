@@ -67,8 +67,11 @@ O jogo usa por padrão **questões reais do ENEM**, sorteadas aleatoriamente da 
 imagem) e guarda até 240 no navegador (`question-store.js`) para uso offline. Cada questão vem rotulada
 "Questão oficial · ano" com a fonte. Se a API estiver fora do ar, o jogo avisa e usa as questões de treino.
 - Configuração: `ENEM_API` em `src/config.js` (`enabled`, `baseUrl`, `pageSize`, `cacheMax`).
-- **Modo Supabase:** o navegador não recebe gabarito, então importe as questões para o banco:
-  `npm run import:enem -- --years 2023,2022` (gera `supabase/seed-enem.sql`; rode o SQL no Supabase).
+- **Modo Supabase:** o navegador não recebe gabarito, então as questões oficiais precisam estar no banco. Jeito fácil (sem Node):
+  rode `supabase/03-import-oficiais.sql`, torne sua conta administradora
+  (`update public.profiles set role = 'admin' where lower(username) = lower('SEU_USUARIO');`), recarregue o jogo e use
+  **Menu → Importar questões oficiais**. Alternativa por linha de comando: `npm run import:enem -- --years 2023,2022` (gera `supabase/seed-enem.sql`).
+  Sem questões oficiais no banco, o jogo usa as 32 de treino do `seed.sql` e avisa.
 - A API não informa dificuldade nem assunto: ficam "Não classificada" e a matéria é a disciplina (ex.: "Ciências da Natureza").
   Questões comentadas (explicação) não existem na fonte; o jogo mostra só o gabarito oficial.
 

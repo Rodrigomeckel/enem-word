@@ -21,6 +21,7 @@ import { openPlayersPanel } from '../components/online-panel.js';
 import { getBackend } from '../services/backend.js';
 import * as social from '../services/social.js';
 import { ONLINE } from '../config.js';
+import { openImportOfficial } from '../components/import-official.js';
 
 export function mount(root, { query }) {
   document.body.classList.add('in-world');
@@ -207,6 +208,7 @@ export function mount(root, { query }) {
       ['btn-sky', '📚', 'Banco de questões', () => navigate('/bank')],
       ['btn-mint', '📝', 'Montar simulado', () => openQuizSetup({ mode: 'simulado' })],
       ['btn-pink', '🎨', 'Meu personagem', () => navigate('/create')],
+      ...(store.state.profile?.role === 'admin' && getBackend().kind === 'supabase' ? [['btn-yellow', '🛠️', 'Importar questões oficiais', () => openImportOfficial()]] : []),
       ['btn-ghost', '⚙️', 'Configurações', () => openSettings()],
       ['btn-ghost', '🏠', 'Tela inicial', () => navigate('/')],
       ['btn-red', '🚪', 'Sair da conta', async () => { presence.stop(); await logout(); navigate('/', { replace: true }); }],

@@ -8,6 +8,7 @@ import { dayKey } from '../utils/format.js';
 import { effectiveStreak } from '../utils/progression.js';
 import { sanitizeAvatar } from '../data/avatar-parts.js';
 import { selectQuestions } from '../utils/question-filter.js';
+import { EnemApi, normalizeQuestion } from './enem-api.js';
 
 const COLS = 'id,area,materia,assunto,ano,dificuldade,tipo,fonte,enunciado,imagem_url,alternativas';
 
@@ -187,12 +188,73 @@ export class SupabaseBackend {
   }
 
   async pickQuestions(filters = {}, count = 10, opts = {}) {
+    this.lastRelaxed = false;
     // Padrão: questões oficiais importadas do ENEM; se ainda não há nenhuma, usa as de treino.
     if (!filters.tipo) {
       const official = await this._pick({ ...filters, tipo: 'oficial' }, count, opts);
       if (official.length) return official;
+      // As oficiais só são classificadas por área (matéria genérica, sem dificuldade): em vez de cair no treino,
+      // relaxa esses dois filtros e segue com questões OFICIAIS da área (igual ao modo local).
+      if (filters.materia || filters.dificuldade) {
+        const { materia, dificuldade, ...rest } = filters;
+        const relaxed = await this._pick({ ...rest, tipo: 'oficial' }, count, opts);
+        if (relaxed.length) { this.lastRelaxed = true; return relaxed; }
+      }
     }
     return this._pick(filters, count, opts);
+  }
+
+  // ───────── importação de questões oficiais (só administradores) ─────────
+  /** Quantas questões oficiais já estão no banco. */
+  async officialCount() { return Number(ok(await this.sb.rpc('official_question_count'))) || 0; }
+
+  /** Mapa ano → quantas questões oficiais já estão no banco (vazio se a função SQL ainda não foi instalada). */
+  async officialByYear() {
+    try {
+      const rows = ok(await this.sb.rpc('official_questions_by_year')) || [];
+      return new Map(rows.map((r) => [Number(r.ano), Number(r.total)]));
+    } catch { return new Map(); }
+  }
+
+  /**
+   * Busca as provas na API do ENEM (no navegador) e grava no banco em lotes de 50 (função admin_import_questions).
+   * @param {{years:number[], onProgress?:(p:{phase:string,year?:number,found:number,saved:number})=>void, api?:EnemApi}} o
+   * @returns {{found:number, saved:number}}
+   */
+  async importOfficial({ years, onProgress = () => {}, api = new EnemApi({ timeoutMs: 20000 }) } = {}) {
+    const exams = await api.listExams();
+    let found = 0; let saved = 0;
+    const flush = async (batch) => {
+      if (!batch.length) return;
+      const items = batch.map((q) => ({
+        external_id: q.id, area: q.area, materia: q.materia, assunto: q.assunto, ano: q.ano, fonte: q.fonte,
+        enunciado: q.enunciado, imagem_url: q.imagem, alternativas: q.alternativas, resposta: q.resposta,
+      }));
+      saved += Number(ok(await this.sb.rpc('admin_import_questions', { p_items: items }))) || 0;
+    };
+    for (const year of years) {
+      const exam = exams.find((e) => e.year === year);
+      if (!exam) continue;
+      for (const language of exam.languages.length ? exam.languages : [undefined]) {
+        const seen = new Set();
+        for (let offset = 0; ; offset += 50) {
+          onProgress({ phase: 'buscando', year, found, saved });
+          const { total, questions } = await api.page(year, { offset, limit: 50, language });
+          const batch = [];
+          for (const raw of questions) {
+            const q = normalizeQuestion(raw, exam);
+            if (q && !seen.has(q.id)) { seen.add(q.id); batch.push(q); }
+          }
+          found += batch.length;
+          onProgress({ phase: 'salvando', year, found, saved });
+          await flush(batch);
+          onProgress({ phase: 'salvando', year, found, saved });
+          if (!questions.length || offset + 50 >= total) break;
+        }
+      }
+    }
+    onProgress({ phase: 'pronto', found, saved });
+    return { found, saved };
   }
 
   async _pick(filters, count, { balanced = false, rng } = {}) {

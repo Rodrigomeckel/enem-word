@@ -39,7 +39,9 @@ export async function beginQuiz(opts = {}) {
     return false;
   }
   if (!opts.questions && filters.tipo !== 'treino' && questions.some((q) => q.tipo !== 'oficial')) {
-    toast('Não consegui buscar questões oficiais agora (sem conexão com a API do ENEM). Usando questões de treino. 📡', 5200);
+    toast(backend.kind === 'supabase'
+      ? 'Seu banco ainda não tem questões oficiais do ENEM — usando questões de treino. (Administrador: Menu → Importar questões oficiais.) 📚'
+      : 'Não consegui buscar questões oficiais agora (sem conexão com a API do ENEM). Usando questões de treino. 📡', 6500);
   } else if (!opts.questions && backend.lastRelaxed) {
     toast('A API do ENEM não separa por matéria nem dificuldade — sorteei questões oficiais da área escolhida. 🎯', 5200);
   } else if (!opts.questions && questions.length < wanted) {
