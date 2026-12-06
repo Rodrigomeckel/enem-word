@@ -16,12 +16,15 @@ export const isOnlineCapable = () => ONLINE.enabled && !!supa();
 
 function friendly(err) {
   const msg = String(err?.message || err || '');
+  let out;
   if (/PGRST202|42883|could not find the function|schema cache/i.test(`${err?.code} ${msg}`)) {
-    return new Error('O módulo online ainda não foi instalado no banco (rode supabase/02-online.sql).');
-  }
-  if (/failed to fetch|networkerror|load failed/i.test(msg)) return new Error('Sem conexão. Tente de novo.');
-  if (/JWT|not authenticated|permission denied/i.test(msg)) return new Error('Sua sessão expirou. Entre de novo.');
-  return new Error(msg || 'Algo deu errado.');
+    out = 'O módulo online ainda não foi instalado no banco (rode supabase/02-online.sql e supabase/05-mundos.sql).';
+  } else if (/failed to fetch|networkerror|load failed/i.test(msg)) out = 'Sem conexão. Tente de novo.';
+  else if (/JWT|not authenticated|permission denied/i.test(msg)) out = 'Sua sessão expirou. Entre de novo.';
+  else out = msg || 'Algo deu errado.';
+  const e = new Error(out);
+  e.code = err?.code; // WD001 = "você não pode estar neste mundo" (o jogo volta ao lobby)
+  return e;
 }
 
 async function call(name, args) {
@@ -35,8 +38,8 @@ async function call(name, args) {
 const person = (r) => ({ userId: r.user_id, username: r.username, avatar: sanitizeAvatar(r.avatar), xp: r.xp ?? 0 });
 
 // ───── presença ─────
-export const heartbeat = (room, activity = 'walking', x = null, y = null, dir = null) =>
-  call('world_heartbeat', { p_room: room ?? null, p_activity: activity, p_x: x, p_y: y, p_dir: dir });
+export const heartbeat = (room, activity = 'walking', x = null, y = null, dir = null, worldId = null) =>
+  call('world_heartbeat', { p_room: room ?? null, p_activity: activity, p_x: x, p_y: y, p_dir: dir, p_world: worldId });
 
 /** Quem está no meu mundo agora (o servidor já tira bloqueados nos dois sentidos e invisíveis). */
 export async function worldPeers() {
@@ -82,6 +85,30 @@ export async function listRequests() {
 export const sendFriendRequest = (username) => call('send_friend_request', { p_username: username });
 export const respondRequest = (id, accept) => call('respond_friend_request', { p_id: id, p_accept: !!accept });
 export const removeFriend = (userId) => call('remove_friend', { p_user: userId });
+
+// ───── mundos privados (supabase/05-mundos.sql): 1 por conta, dono + até 3 amigos ─────
+export const WORLD_MAX_PLAYERS = 4;
+export const WORLD_MAX_GUESTS = 3;
+
+const world = (w) => ({
+  id: w.id, nome: w.nome, isOwner: !!w.is_owner,
+  owner: { userId: w.owner?.user_id, username: w.owner?.username, avatar: sanitizeAvatar(w.owner?.avatar) },
+  members: (w.members || []).map((m) => ({ userId: m.user_id, username: m.username, avatar: sanitizeAvatar(m.avatar), role: m.role, online: !!m.online })),
+  invites: (w.invites || []).map((i) => ({ id: i.id, userId: i.user_id, username: i.username, avatar: sanitizeAvatar(i.avatar) })),
+});
+export async function myWorlds() { return ((await call('my_worlds')) || []).map(world); }
+export async function myWorldInvites() {
+  const rows = (await call('my_world_invites')) || [];
+  return rows.map((r) => ({ id: r.id, worldId: r.world_id, worldNome: r.world_nome, ownerUsername: r.owner_username, ownerAvatar: sanitizeAvatar(r.owner_avatar) }));
+}
+export const createWorld = (nome) => call('create_world', { p_nome: nome || null });
+export const renameMyWorld = (nome) => call('rename_my_world', { p_nome: nome });
+export const deleteMyWorld = () => call('delete_my_world');
+export const inviteToWorld = (username) => call('world_invite', { p_username: username });
+export const cancelWorldInvite = (id) => call('cancel_world_invite', { p_id: id });
+export const respondWorldInvite = (id, accept) => call('respond_world_invite', { p_id: id, p_accept: !!accept });
+export const leaveWorld = (worldId) => call('leave_world', { p_world: worldId });
+export const kickFromWorld = (userId) => call('kick_world_member', { p_user: userId });
 
 // ───── bloqueio e denúncia ─────
 export const blockUser = (userId) => call('block_user', { p_user: userId });

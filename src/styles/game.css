@@ -162,3 +162,30 @@ body.in-world .toasts { bottom: calc(120px + var(--safe-b)); }
 .shop-price { font-weight: 900; color: var(--yellow); }
 .shop-tag { font-weight: 900; color: var(--mint); font-size: .85rem; }
 @media (max-width: 520px) { .shop-grid { grid-template-columns: 1fr; } }
+
+/* ───────── Mundos privados (lobby) ───────── */
+.lobby-body { display: grid; gap: 14px; }
+.wm-list { display: grid; gap: 12px; }
+.wm-card { display: grid; gap: 12px; padding: 14px; border: 3px solid var(--line); border-radius: 18px; background: #120d36; }
+.wm-card.mine { border-color: #c79a0a; }
+.wm-card.invite { border-color: #1d9d6c; }
+.wm-card h3 { margin: 0; font-size: 1.15rem; }
+.wm-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.wm-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
+.wm-slot { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 3px solid var(--line); border-radius: 14px; background: #1b1450; min-width: 0; }
+.wm-slot.owner { border-color: #c79a0a; }
+.wm-slot.pending { opacity: .75; border-style: dashed; }
+.wm-slot.empty { opacity: .55; border-style: dashed; background: transparent; }
+.wm-plus { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: #281d58; font-size: 1.4rem; color: var(--muted); }
+.wm-who { display: grid; min-width: 0; flex: 1; }
+.wm-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wm-who small { color: var(--muted); font-weight: 700; }
+.wm-side { display: flex; align-items: center; gap: 6px; }
+.wm-dot { width: 10px; height: 10px; border-radius: 50%; background: #5b5486; border: 2px solid #0c0828; }
+.wm-dot.on { background: var(--mint); box-shadow: 0 0 8px var(--mint); }
+.wm-invite { display: grid; gap: 10px; padding-top: 4px; }
+.wm-invite[hidden] { display: none; }
+.wm-resume { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border: 3px solid #1d9d6c; border-radius: 14px; background: #0f2a2a; font-weight: 800; }
+.wm-solo { display: flex; justify-content: center; padding: 8px 0 24px; }
+.wm-foot { text-align: center; }
+@media (max-width: 520px) { .wm-slots { grid-template-columns: 1fr; } }

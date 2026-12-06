@@ -12,7 +12,7 @@
 --       blocks         → bloqueios
 --       world_messages → chat do mundo (apagado após 24 h)
 --       player_reports → denúncias (só a equipe lê)
---   • O servidor distribui os jogadores em "mundos" de até 30 pessoas (shards), para o mapa não lotar.
+--   • Cada "mundo" (shard) é PRIVADO e tem no máximo 4 jogadores: veja 05-mundos.sql (criar mundo, convidar amigos, entrar).
 --   • Canais do Realtime são PRIVADOS: só entra quem está logado e só no shard que o servidor atribuiu.
 --   • Ninguém lê o perfil completo dos outros (moedas, e-mail, etc.): só a view public_profiles
 --     (usuário, avatar, XP e estatísticas gerais). O nome real (profiles.nome) nunca é exposto.
@@ -138,6 +138,8 @@ drop policy if exists "chat: leitura" on public.world_messages;
 create policy "chat: leitura" on public.world_messages for select to authenticated
   using (
     created_at > now() - interval '1 day'
+    -- só lê o chat do mundo em que está agora (o shard vem de world_heartbeat, que confere se você é membro)
+    and exists (select 1 from public.player_status me where me.user_id = auth.uid() and me.shard = world_messages.shard)
     and not exists (
       select 1 from public.blocks b
       where (b.blocker = auth.uid() and b.blocked = world_messages.user_id)
@@ -192,55 +194,7 @@ language sql security definer set search_path = public as $$
 $$;
 
 -- ───────── presença: batimento, saída, invisível ─────────
--- O jogo chama a cada ~3 s com a posição. Devolve o shard (mundo) em que a pessoa deve estar.
-drop function if exists public.world_heartbeat(text, text);
-create or replace function public.world_heartbeat(
-  p_room text default null, p_activity text default 'walking',
-  p_x integer default null, p_y integer default null, p_dir text default null)
-returns jsonb language plpgsql security definer set search_path = public as $$
-declare
-  uid uuid := auth.uid();
-  cur public.player_status;
-  v_shard text;
-  v_act text := coalesce(p_activity, 'walking');
-  v_dir text := case when p_dir in ('up','down','left','right') then p_dir end;
-  v_x integer := case when p_x is null then null else least(greatest(p_x, 0), 100000) end;
-  v_y integer := case when p_y is null then null else least(greatest(p_y, 0), 100000) end;
-  v_online integer;
-begin
-  if uid is null then raise exception 'Você precisa entrar para continuar.'; end if;
-  if v_act not in ('walking','studying','simulado','redacao','idle') then v_act := 'walking'; end if;
-
-  select * into cur from public.player_status where user_id = uid;
-  if found and cur.last_seen > now() - public._online_window() then
-    v_shard := cur.shard;                                   -- continua no mesmo mundo
-  else                                                      -- entrando agora: primeiro mundo com vaga
-    select 'main-' || g into v_shard
-    from generate_series(1, 200) g
-    where (select count(*) from public.player_status ps
-           where ps.shard = 'main-' || g and ps.user_id <> uid
-             and ps.last_seen > now() - public._online_window()) < public._shard_capacity()
-    order by g limit 1;
-    v_shard := coalesce(v_shard, 'main-200');
-  end if;
-
-  insert into public.player_status (user_id, shard, room, activity, last_seen, x, y, dir)
-  values (uid, v_shard, left(p_room, 40), v_act, now(), v_x, v_y, v_dir)
-  on conflict (user_id) do update
-    set shard = excluded.shard, room = excluded.room, activity = excluded.activity, last_seen = now(),
-        x = coalesce(excluded.x, public.player_status.x),
-        y = coalesce(excluded.y, public.player_status.y),
-        dir = coalesce(excluded.dir, public.player_status.dir);
-
-  select count(*) into v_online from public.player_status ps
-   where ps.shard = v_shard and ps.last_seen > now() - public._online_window() and not ps.invisible;
-
-  return jsonb_build_object(
-    'shard', v_shard,
-    'online', v_online,
-    'invisible', (select invisible from public.player_status where user_id = uid),
-    'muted', coalesce((select muted_until > now() from public.player_status where user_id = uid), false));
-end $$;
+-- (world_heartbeat — entrar num mundo privado — e list_online_players ficam em 05-mundos.sql)
 
 -- Quem está no MEU mundo agora (sem invisíveis, sem bloqueados nos dois sentidos), com a última posição.
 create or replace function public.world_peers()
@@ -268,7 +222,7 @@ create or replace function public.set_invisible(p_value boolean) returns void
 language plpgsql security definer set search_path = public as $$
 begin
   if auth.uid() is null then raise exception 'Você precisa entrar para continuar.'; end if;
-  insert into public.player_status (user_id, invisible) values (auth.uid(), coalesce(p_value, false))
+  insert into public.player_status (user_id, invisible, last_seen) values (auth.uid(), coalesce(p_value, false), now() - interval '1 hour')
   on conflict (user_id) do update set invisible = coalesce(p_value, false);
 end $$;
 
@@ -277,27 +231,6 @@ create or replace function public.online_count() returns integer
 language sql stable security definer set search_path = public as $$
   select count(*)::int from public.player_status
   where last_seen > now() - public._online_window() and not invisible
-$$;
-
--- lista de quem está online (sem bloqueados), amigos primeiro
-create or replace function public.list_online_players(p_limit integer default 100)
-returns table (user_id uuid, username text, avatar jsonb, xp integer, room text, activity text,
-               in_my_world boolean, is_friend boolean)
-language sql stable security definer set search_path = public as $$
-  with me as (select auth.uid() as id, (select shard from public.player_status where user_id = auth.uid()) as shard)
-  select ps.user_id, p.username, p.avatar, p.xp, ps.room, ps.activity,
-         (ps.shard = me.shard) as in_my_world,
-         exists (select 1 from public.friendships f where f.status = 'accepted'
-                 and ((f.requester = me.id and f.addressee = ps.user_id) or (f.requester = ps.user_id and f.addressee = me.id))) as is_friend
-  from public.player_status ps
-  join public.profiles p on p.id = ps.user_id, me
-  where me.id is not null
-    and ps.user_id <> me.id
-    and ps.last_seen > now() - public._online_window()
-    and not ps.invisible
-    and not public._is_blocked(me.id, ps.user_id)
-  order by is_friend desc, (ps.shard = me.shard) desc, ps.last_seen desc
-  limit least(greatest(coalesce(p_limit, 100), 1), 200)
 $$;
 
 -- cartão de um jogador (estatísticas gerais + relação com você + onde está)
@@ -445,7 +378,7 @@ begin
 
   if (select count(distinct reporter) from public.player_reports
       where reported = p_user and created_at > now() - interval '1 day') >= 3 then
-    insert into public.player_status (user_id, muted_until) values (p_user, now() + interval '1 hour')
+    insert into public.player_status (user_id, muted_until, last_seen) values (p_user, now() + interval '1 hour', now() - interval '1 hour')
     on conflict (user_id) do update set muted_until = greatest(coalesce(public.player_status.muted_until, now()), now() + interval '1 hour');
   end if;
 end $$;
@@ -500,12 +433,10 @@ revoke all on function public._is_blocked(uuid, uuid) from public, anon, authent
 revoke all on function public._relation(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.purge_world_data() from public, anon, authenticated;
 
-revoke all on function public.world_heartbeat(text, text, integer, integer, text) from public, anon;
 revoke all on function public.world_peers() from public, anon;
 revoke all on function public.world_leave() from public, anon;
 revoke all on function public.set_invisible(boolean) from public, anon;
 revoke all on function public.online_count() from public;
-revoke all on function public.list_online_players(integer) from public, anon;
 revoke all on function public.get_player_card(text) from public, anon;
 revoke all on function public.send_friend_request(text) from public, anon;
 revoke all on function public.respond_friend_request(bigint, boolean) from public, anon;
@@ -518,12 +449,10 @@ revoke all on function public.list_blocked() from public, anon;
 revoke all on function public.report_player(uuid, text, text, bigint) from public, anon;
 revoke all on function public.send_world_message(text) from public, anon;
 
-grant execute on function public.world_heartbeat(text, text, integer, integer, text) to authenticated;
 grant execute on function public.world_peers() to authenticated;
 grant execute on function public.world_leave() to authenticated;
 grant execute on function public.set_invisible(boolean) to authenticated;
 grant execute on function public.online_count() to anon, authenticated;
-grant execute on function public.list_online_players(integer) to authenticated;
 grant execute on function public.get_player_card(text) to authenticated;
 grant execute on function public.send_friend_request(text) to authenticated;
 grant execute on function public.respond_friend_request(bigint, boolean) to authenticated;

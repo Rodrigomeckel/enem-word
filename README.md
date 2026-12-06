@@ -128,13 +128,15 @@ de questões, mais conquistas, multiplayer/chat (Supabase Realtime via `presence
 Quem tem conta vê os outros jogadores cadastrados andando no mundo, em tempo real, e pode conversar, adicionar amigos, bloquear e denunciar.
 Só funciona no modo Supabase (no modo local os botões 👥/💬 nem aparecem).
 
-**Instalar (uma vez):** no SQL Editor do Supabase rode, nesta ordem, `supabase/01-login.sql` → `supabase/schema.sql` → `supabase/02-online.sql` → `supabase/04-loja.sql`
+**Instalar (uma vez):** no SQL Editor do Supabase rode, nesta ordem, `supabase/01-login.sql` → `supabase/schema.sql` → `supabase/02-online.sql` → `supabase/05-mundos.sql` → `supabase/04-loja.sql`
 (todos podem ser rodados de novo sem problema). Depois, em *Realtime → Settings*, desligue o acesso público se a opção existir
 (o jogo usa canais **privados**, protegidos por políticas em `realtime.messages`). Teste abrindo duas contas em dois navegadores.
 
 **Como funciona**
-- A cada 3 s o jogo chama `world_heartbeat` (diz onde você está e o coloca num *mundo* de até 30 pessoas) e `world_peers` (quem está no seu
-  mundo e onde). **É isso que faz os jogadores aparecerem** — funciona mesmo que o Realtime esteja mal configurado; só o movimento fica em passos de 3 s.
+- **Mundos privados:** não existe mais um mapa único com todo mundo. Cada jogador cria **um** mundo e convida **até 3 amigos** (4 jogadores no total).
+  Só quem é dono ou convidado aceito entra; o servidor só conversa com quem está no mesmo mundo, então a carga é pequena e previsível.
+- A cada 3 s o jogo chama `world_heartbeat` (diz onde você está **e em qual mundo** — o servidor confere se você é membro) e `world_peers`
+  (quem está no seu mundo e onde). **É isso que faz os jogadores aparecerem** — funciona mesmo que o Realtime esteja mal configurado; só o movimento fica em passos de 3 s.
 - O Realtime (Broadcast, ~5×/s só enquanto anda) apenas **suaviza** o movimento. Veja o estado em *Jogadores → Mais → Diagnóstico*.
 - Nome, avatar e XP vêm do banco, nunca do que o outro cliente anuncia, e o servidor já esconde invisíveis e bloqueados (nos dois sentidos).
 - Tabelas: `player_status`, `friendships`, `blocks`, `world_messages` (apagado em 24 h), `player_reports`, `chat_blocked_words`.
@@ -168,3 +170,13 @@ catálogo do jogo divergirem. Para tirar um item da vitrine: `update shop_items 
 
 **Economia:** errar = 1 moeda, acertar = 5, simulado completo = +25 (`REWARDS` em `src/config.js` e `_apply_answer` em `schema.sql`,
 sempre juntos). Um teste confere que os dois batem.
+
+## Mundos privados (lobby)
+Ao tocar em **Entrar no mundo** abre o **lobby**: criar o seu mundo (uma vez só, com nome), convidar amigos, aceitar convites e entrar em mundos de amigos.
+Também dá para **explorar sozinho** (sem conectar ao banco). Dentro do mapa: **Menu → Trocar de mundo** e **Menu → Gerenciar meu mundo** (dono).
+Só **amigos** podem ser convidados: adicione amigos pelo usuário (lobby → 👥 Amigos).
+
+**Instalar:** rode `supabase/05-mundos.sql` (depois do `02-online.sql`; idempotente) e publique o projeto novo. Quem estava no mapa público volta ao lobby.
+**Regras no servidor:** 1 mundo por conta · convites só para amigos · máx. 3 convidados (aceitos + pendentes) · máx. 4 jogadores (gatilho com trava) ·
+`world_heartbeat` só aceita mundos de que a pessoa é membro · chat e Realtime só do mundo atual · o dono remove convidados ou exclui o mundo (todos saem na hora).
+O `02-online.sql` **não** recria a entrada sem convite: rodá-lo de novo não desfaz os mundos privados. Para moderar: `delete from worlds where id = '...';`.

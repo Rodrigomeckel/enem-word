@@ -6,6 +6,7 @@ import { levelInfo } from '../data/levels.js';
 import { fmtNum } from '../utils/format.js';
 import * as social from '../services/social.js';
 import { describeActivity } from '../services/presence.js';
+import { store } from '../store.js';
 
 const TABS = [['online', '🟢 Online'], ['friends', '⭐ Amigos'], ['requests', '✉️ Pedidos'], ['more', '⚙️ Mais']];
 
@@ -14,14 +15,16 @@ const TABS = [['online', '🟢 Online'], ['friends', '⭐ Amigos'], ['requests',
  * @param {object} o.presence  WorldPresence
  * @param {object} o.engine    GameEngine
  * @param {{tab?:string, username?:string, messageId?:number}} [o.start]  abrir já em uma aba ou no cartão de alguém
+ * @param {boolean} [o.lobby]  aberto fora do mapa (lobby): sem invisível/diagnóstico
+ * @param {string} [o.title]
  */
-export function openPlayersPanel({ presence, engine, start = {} }) {
+export function openPlayersPanel({ presence, engine, start = {}, lobby = false, title = 'Jogadores' }) {
   let tab = start.tab || 'online';
   let card = start.username ? { username: start.username, messageId: start.messageId ?? null } : null;
   let seq = 0;
   let poll = null;
   const root = h('div', { class: 'pl' });
-  const m = modal({ title: 'Jogadores', wide: true, body: root, onClose: () => clearInterval(poll) });
+  const m = modal({ title, wide: true, body: root, onClose: () => clearInterval(poll) });
 
   const roomName = (id) => engine.world.rooms.find((r) => r.id === id)?.name || '';
   const lvl = (xp) => levelInfo(xp).level;
@@ -110,13 +113,13 @@ export function openPlayersPanel({ presence, engine, start = {} }) {
       load();
     }));
     return h('div', null,
-      h('div', { class: 'pl-card-box' },
+      lobby ? null : h('div', { class: 'pl-card-box' },
         h('h3', { class: 'pl-h' }, '👻 Modo invisível'),
         h('p', { class: 'pl-note' }, presence.invisible
           ? 'Você está invisível: vê os outros jogadores, mas ninguém vê você, nem pode conversar com você pelo chat.'
           : 'Quer estudar sem ser visto? Invisível, você vê os outros, mas ninguém vê você e o chat fica desligado para você.'),
         invBtn),
-      diagBox(),
+      lobby ? null : diagBox(),
       h('h3', { class: 'pl-h' }, `🚫 Bloqueados (${blocked.length})`),
       blocked.length ? h('div', { class: 'pl-list' }, blocked.map((p) => row(p, 'bloqueado',
         btn('Desbloquear', 'btn-ghost', async () => { await social.unblockUser(p.userId); presence.unblockLocal(p.userId); load(); }))))
@@ -165,6 +168,9 @@ export function openPlayersPanel({ presence, engine, start = {} }) {
     const remote = presence.peers.get(c.userId);
     if (!c.isMe) {
       if (remote && c.online) acts.push(btn('🏃 Ir até lá', 'btn-sky', async () => { m.close(); engine.walkToTile(Math.floor(remote.x / 32), Math.floor(remote.y / 32)); }));
+      if (c.relation === 'friend' && store.state.world?.isOwner) {
+        acts.push(btn('🌍 Convidar para meu mundo', 'btn-mint', async () => { const r = await social.inviteToWorld(c.username); toast(`Convite enviado para ${r.username}! ✉️`); }));
+      }
       if (c.relation === 'none') acts.push(btn('➕ Adicionar amigo', 'btn-yellow', async () => { const r = await social.sendFriendRequest(c.username); toast(r.status === 'accepted' ? `${c.username} agora é seu amigo! ⭐` : 'Pedido enviado! ✉️'); reload(); }));
       if (c.relation === 'pending_in') acts.push(btn('✅ Aceitar pedido', 'btn-mint', async () => { await social.sendFriendRequest(c.username); toast(`${c.username} agora é seu amigo! ⭐`); reload(); }));
       if (c.relation === 'pending_out') acts.push(btn('Cancelar pedido', 'btn-ghost', async () => { await social.removeFriend(c.userId); reload(); }));

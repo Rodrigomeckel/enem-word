@@ -7,6 +7,7 @@ const bounds = { w: 1000, h: 800 };
 const ME = '00000000-0000-0000-0000-00000000000a';
 const BIA = '00000000-0000-0000-0000-00000000000b';
 const CAIO = '00000000-0000-0000-0000-00000000000c';
+const WORLD = '11111111-2222-3333-4444-555555555555';
 const tick = () => new Promise((r) => setImmediate(r));
 
 /* ───────── doubles: engine, Realtime e API social ───────── */
@@ -46,7 +47,7 @@ const row = (userId, username, extra = {}) => ({ userId, username, avatar: {}, x
 function fakeApi(over = {}) {
   const api = {
     calls: [], rows: [], shard: 'main-1', invisible: false,
-    async heartbeat(room, act, x, y, dir) { api.calls.push(['hb', room, act, x, y, dir]); return { shard: api.shard, invisible: api.invisible, muted: false }; },
+    async heartbeat(room, act, x, y, dir, worldId) { api.calls.push(['hb', room, act, x, y, dir, worldId]); return { shard: api.shard, invisible: api.invisible, muted: false }; },
     async worldPeers() { return api.rows; },
     async leave() { api.calls.push(['leave']); },
     listBlocked: async () => [], setInvisible: async (v) => { api.calls.push(['inv', v]); },
@@ -60,9 +61,10 @@ after(async () => { live.forEach((p) => p.stop()); await leaveNow({ leave: async
 
 async function setup(over = {}) {
   const sb = fakeSb(); const engine = fakeEngine(); const api = fakeApi(over.api);
-  const events = { peers: [], chat: [], status: [], enter: [] };
+  const events = { peers: [], chat: [], status: [], enter: [], kicked: [] };
   const p = new WorldPresence({
-    sb, engine, api, profile: { id: ME, username: 'ana', avatar: {}, xp: 10 },
+    sb, engine, api, worldId: WORLD, profile: { id: ME, username: 'ana', avatar: {}, xp: 10 },
+    onKicked: (m) => events.kicked.push(m),
     onPeers: (l) => events.peers.push(l.map((x) => x.username)), onChat: (m) => events.chat.push(m),
     onStatus: (s, d) => events.status.push([s, d]), onEnter: (x) => events.enter.push(x.username), getRoomName: (id) => id,
   });
@@ -109,7 +111,7 @@ test('NullPresence (modo local) não faz nada e não quebra', async () => {
 /* ───────── camada do banco: é ela que faz os jogadores aparecerem ───────── */
 test('envia minha posição ao banco e fica online', async () => {
   const { api, p, events } = await setup();
-  assert.deepEqual(api.calls[0], ['hb', 'escola', 'idle', 100, 120, 'down']);
+  assert.deepEqual(api.calls[0], ['hb', 'escola', 'idle', 100, 120, 'down', WORLD]);
   assert.equal(p.status, 'online');
   assert.ok(events.status.some(([s]) => s === 'online'));
 });
@@ -288,4 +290,45 @@ test('stop: fecha canais, remove remotos e sai (ou fica "away" em prova/redaçã
   assert.ok(b.api.calls.some((c) => c[0] === 'hb' && c[2] === 'simulado'));
   assert.ok(!b.api.calls.some((c) => c[0] === 'leave'));
   await leaveNow(b.api); // limpa o timer "away"
+});
+
+/* ───────── mundos privados ───────── */
+test('todo batimento informa o mundo escolhido (o servidor confere se a pessoa é membro)', async () => {
+  const { api, p } = await setup();
+  await sync(p); await sync(p);
+  const hbs = api.calls.filter((c) => c[0] === 'hb');
+  assert.ok(hbs.length >= 3);
+  assert.ok(hbs.every((c) => c[6] === WORLD));
+});
+
+test('removido do mundo (WD001): para tudo, sai do canal e avisa o jogo para voltar ao lobby', async () => {
+  const { api, p, sb, engine, events } = await setup();
+  api.rows = [row(BIA, 'bia')];
+  await sync(p);
+  assert.equal(engine.remotes.size, 1);
+  api.heartbeat = async () => { const e = new Error('Você não faz parte deste mundo (ou ele foi excluído).'); e.code = 'WD001'; throw e; };
+  await sync(p);
+  assert.equal(events.kicked.length, 1);
+  assert.match(events.kicked[0], /não faz parte/);
+  assert.equal(engine.remotes.size, 0);
+  assert.ok(sb.removed.includes('world:main-1'));
+  await sync(p);                     // depois de parar não insiste
+  assert.equal(events.kicked.length, 1);
+});
+
+test('erro comum de rede NÃO expulsa do mundo', async () => {
+  const { api, p, events } = await setup();
+  api.heartbeat = async () => { throw new Error('Sem conexão. Tente de novo.'); };
+  await sync(p); await sync(p); await sync(p);
+  assert.equal(events.kicked.length, 0);
+  assert.equal(p.status, 'offline');
+});
+
+test('prova/redação: o batimento "away" continua no mesmo mundo', async () => {
+  const b = await setup();
+  b.p.stop({ away: 'redacao' });
+  const away = b.api.calls.filter((c) => c[0] === 'hb' && c[2] === 'redacao');
+  assert.equal(away.length, 1);
+  assert.equal(away[0][6], WORLD);
+  await leaveNow(b.api);
 });

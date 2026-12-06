@@ -44,7 +44,7 @@ async function render() {
 
   // Primeira vez no jogo (conta criada no site, personagem ainda não): vai direto para a criação do personagem.
   if (def.auth && def.name !== 'create' && store.state.profile?.hasCharacter === false) {
-    navigate(`/create?first=1&next=${encodeURIComponent(location.hash.replace(/^#/, '') || '/world')}`, { replace: true });
+    navigate(`/create?first=1&next=${encodeURIComponent(location.hash.replace(/^#/, '') || '/lobby')}`, { replace: true });
     return;
   }
 

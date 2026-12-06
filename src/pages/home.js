@@ -18,7 +18,7 @@ export function mount(root) {
   };
 
   const menu = [
-    { cls: 'btn-yellow btn-lg', icon: '🎮', label: 'Entrar no mundo', to: '/world' },
+    { cls: 'btn-yellow btn-lg', icon: '🎮', label: 'Entrar no mundo', to: '/lobby' },
     { cls: 'btn-mint', icon: '📝', label: 'Fazer um simulado', to: '/world?open=setup' },
     { cls: 'btn-sky', icon: '📚', label: 'Estudar', to: '/bank' },
     { cls: 'btn-orange', icon: '🏆', label: 'Ranking', to: '/ranking', open: true },

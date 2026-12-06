@@ -23,6 +23,8 @@ import * as social from '../services/social.js';
 import { ONLINE } from '../config.js';
 import { openImportOfficial } from '../components/import-official.js';
 import { openShop } from '../components/shop.js';
+import { openMyWorldModal } from '../components/world-manager.js';
+import { clearWorld } from '../services/world-session.js';
 
 export function mount(root, { query }) {
   document.body.classList.add('in-world');
@@ -70,10 +72,13 @@ export function mount(root, { query }) {
     onError: (msg) => toast(msg, 4200, 'bad'),
     onClose: () => canvas.focus({ preventScroll: true }),
   });
+  const myWorld = store.state.world; // mundo privado escolhido no lobby (null = explorando sozinho)
   const presence = createWorldPresence({
     backend: getBackend(),
     engine,
     profile,
+    worldId: myWorld?.id ?? null,
+    onKicked: (msg) => { clearWorld(); toast(msg || 'Você não faz mais parte deste mundo.', 6500, 'bad'); navigate('/lobby', { replace: true }); },
     getRoomName: roomNameOf,
     onPeers: (peers) => { peersBadge.textContent = String(peers.length); peersBadge.hidden = peers.length === 0; },
     onChat: (msg) => chat.push(msg),
@@ -88,7 +93,7 @@ export function mount(root, { query }) {
 
   function openPlayers(start) {
     if (!presence.enabled) return;
-    openPlayersPanel({ presence, engine, start });
+    openPlayersPanel({ presence, engine, start, title: myWorld ? `Jogadores — ${myWorld.nome}` : 'Jogadores' });
   }
 
   // ───────── HUD ─────────
@@ -208,6 +213,8 @@ export function mount(root, { query }) {
       ['btn-orange', '🏆', 'Ranking', () => navigate('/ranking')],
       ['btn-pink', '🛍️', 'Ir à Lojinha', () => engine.travelTo('loja')],
       ...(presence.enabled ? [['btn-pink', '👥', 'Jogadores online', () => openPlayers()]] : []),
+      ...(getBackend().kind === 'supabase' ? [['btn-yellow', '🌍', myWorld ? 'Trocar de mundo' : 'Jogar com amigos', () => navigate('/lobby')]] : []),
+      ...(getBackend().kind === 'supabase' && myWorld?.isOwner ? [['btn-mint', '🛠️', 'Gerenciar meu mundo', () => openMyWorldModal({ username: store.state.profile?.username })]] : []),
       ['btn-sky', '📚', 'Banco de questões', () => navigate('/bank')],
       ['btn-mint', '📝', 'Montar simulado', () => openQuizSetup({ mode: 'simulado' })],
       ['btn-pink', '🎨', 'Meu personagem', () => navigate('/create')],
@@ -276,12 +283,16 @@ export function mount(root, { query }) {
   if (back) engine.setPlayerPos(back.x, back.y, back.dir);
   engine.start();
   canvas.focus({ preventScroll: true });
-  if (presence.enabled) { presence.start(); loadFriendIds(); }
-  else if (store.state.backendIssue) {
+  if (presence.enabled) {
+    presence.start(); loadFriendIds();
+    setTimeout(() => toast(`🌍 ${myWorld.nome} — você, ${myWorld.isOwner ? 'dono do mundo' : `convidado de ${myWorld.owner}`}`, 4200), 800);
+  } else if (store.state.backendIssue) {
     const why = store.state.backendIssue === 'schema'
       ? 'Faltam as tabelas do jogo no Supabase: rode supabase/schema.sql (depois seed.sql e 02-online.sql) no SQL Editor e recarregue.'
       : `Não consegui conectar ao Supabase (${store.state.backendIssueDetail || 'erro de rede'}). Confira a internet e recarregue.`;
     setTimeout(() => toast(`Modo local: outros jogadores não aparecem. ${why}`, 12000, 'bad'), 1200);
+  } else if (store.state.backendKind === 'supabase') {
+    setTimeout(() => toast('🚶 Você está explorando sozinho. Para jogar com amigos: Menu → Jogar com amigos.', 6000), 1200);
   }
     const mood = consumeMood();
   if (mood) setTimeout(() => (mood === 'cheer' ? engine.celebrate() : engine.sadFace()), 500);

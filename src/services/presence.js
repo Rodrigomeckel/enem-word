@@ -81,9 +81,9 @@ export class NullPresence {
 // Depois de sair do mundo para uma prova/redação, continua "online" (com a atividade) só no banco.
 let awayTimer = null;
 const stopAway = () => { if (awayTimer) { clearInterval(awayTimer); awayTimer = null; } };
-function startAway(api, activity) {
+function startAway(api, activity, worldId) {
   stopAway();
-  awayTimer = setInterval(() => api.heartbeat(null, activity).catch(() => {}), ONLINE.heartbeatMs);
+  awayTimer = setInterval(() => api.heartbeat(null, activity, null, null, null, worldId).catch(() => {}), ONLINE.heartbeatMs);
 }
 
 /** Sai do status online agora (logout). */
@@ -103,11 +103,14 @@ export class WorldPresence {
    * @param {function} [o.onStatus]  (status, detail) => void   'connecting' | 'online' | 'offline' | 'invisible'
    * @param {function} [o.onEnter]   (peer) => void  alguém entrou no mundo
    * @param {function} [o.getRoomName] (roomId) => nome da sala
+   * @param {string} o.worldId  mundo privado em que o jogador está (o servidor confere se ele é membro)
+   * @param {function} [o.onKicked] (mensagem) => void  você não faz mais parte do mundo (removido ou mundo excluído)
    * @param {object} [o.api]    funções sociais (injetável para testes)
    */
-  constructor({ sb, engine, profile, onPeers, onChat, onStatus, onEnter, getRoomName, api = socialApi }) {
+  constructor({ sb, engine, profile, worldId, onPeers, onChat, onStatus, onEnter, onKicked, getRoomName, api = socialApi }) {
     this.enabled = true;
-    this.sb = sb; this.engine = engine; this.profile = profile; this.api = api;
+    this.sb = sb; this.engine = engine; this.profile = profile; this.api = api; this.worldId = worldId;
+    this.onKicked = onKicked;
     this.onPeers = onPeers; this.onChat = onChat; this.onStatus = onStatus; this.onEnter = onEnter;
     this.getRoomName = getRoomName;
     this.peers = new Map();
@@ -199,7 +202,7 @@ export class WorldPresence {
     this._syncing = true;
     try {
       const s = this._snap();
-      const hb = await this.api.heartbeat(s.room, activityOf(s), s.x, s.y, s.dir);
+      const hb = await this.api.heartbeat(s.room, activityOf(s), s.x, s.y, s.dir, this.worldId);
       if (this._stopped || epoch !== this._epoch) return false;
       const moved = this.shard !== null && hb.shard !== this.shard;
       this.shard = hb.shard; this.invisible = !!hb.invisible; this.muted = !!hb.muted;
@@ -213,6 +216,12 @@ export class WorldPresence {
       return true;
     } catch (err) {
       if (this._stopped || epoch !== this._epoch) return false;
+      if (err.code === 'WD001') { // removido do mundo, mundo excluído ou sem mundo: não adianta tentar de novo
+        const msg = err.message;
+        this.stop();
+        this.onKicked?.(msg);
+        return false;
+      }
       this.lastError = err.message;
       this._fails++;
       if (first) { this._setStatus('offline', err.message); this._scheduleRetry(); }
@@ -395,8 +404,8 @@ export class WorldPresence {
     this._clearPeers();
     this.api.unwatchToken?.();
     if (away) {
-      this.api.heartbeat(null, away).catch(() => {});
-      startAway(this.api, away);
+      this.api.heartbeat(null, away, null, null, null, this.worldId).catch(() => {});
+      startAway(this.api, away, this.worldId);
     } else {
       this.api.leave();
     }
@@ -406,6 +415,7 @@ export class WorldPresence {
 /** Cria a presença certa: real no modo Supabase, "nula" no modo local. */
 export function createWorldPresence(opts) {
   const sb = socialApi.supa();
-  if (!ONLINE.enabled || !sb) return new NullPresence();
+  // sem mundo escolhido (ou modo local) o jogador explora sozinho: nenhuma conexão com o banco
+  if (!ONLINE.enabled || !sb || !opts.worldId) return new NullPresence();
   return new WorldPresence({ sb, ...opts });
 }

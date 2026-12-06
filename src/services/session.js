@@ -3,6 +3,7 @@ import { initBackend, getBackend, getBackendIssue, getBackendIssueDetail } from 
 import { store, DEFAULT_SETTINGS } from '../store.js';
 import { STORAGE_KEYS } from '../config.js';
 import { leaveNow } from './presence.js';
+import { readStoredWorld, clearWorld } from './world-session.js';
 
 function readLocalSettings() {
   try {
@@ -21,7 +22,7 @@ export function applySettingsToDom(settings = store.state.settings) {
 
 export async function bootstrap() {
   const backend = await initBackend();
-  store.set({ backendKind: backend.kind, backendIssue: getBackendIssue(), backendIssueDetail: getBackendIssueDetail(), settings: { ...DEFAULT_SETTINGS, ...readLocalSettings() } });
+  store.set({ backendKind: backend.kind, backendIssue: getBackendIssue(), backendIssueDetail: getBackendIssueDetail(), world: backend.kind === 'supabase' ? readStoredWorld() : null, settings: { ...DEFAULT_SETTINGS, ...readLocalSettings() } });
   applySettingsToDom();
   if (await backend.getUser()) await refreshProfile();
   store.set({ ready: true });
@@ -53,6 +54,7 @@ export async function login(form) {
 }
 
 export async function logout() {
+  clearWorld();
   if (store.state.backendKind === 'supabase') await leaveNow(); // sai da lista de online antes de perder a sessão
   await getBackend().signOut();
   store.set({ user: null, profile: null });

@@ -11,6 +11,7 @@ const lazy = (path) => () => import(path);
 register('/', { name: 'home', title: 'Início', page: lazy('./pages/home.js'), announce: false });
 register('/auth', { name: 'auth', title: 'Entrar', page: lazy('./pages/auth.js') });
 register('/create', { name: 'create', title: 'Meu personagem', page: lazy('./pages/create.js'), auth: true });
+register('/lobby', { name: 'lobby', title: 'Escolha seu mundo', page: lazy('./pages/lobby.js'), auth: true });
 register('/world', { name: 'world', title: 'Mundo', page: lazy('./pages/world.js'), auth: true, keepFocus: true });
 register('/quiz', { name: 'quiz', title: 'Prova', page: lazy('./pages/quiz.js'), auth: true, keepFocus: true });
 register('/profile', { name: 'profile', title: 'Perfil', page: lazy('./pages/profile.js'), auth: true });

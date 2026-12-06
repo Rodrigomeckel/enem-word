@@ -22,7 +22,7 @@ const TABS = [['body', '🧍 Corpo'], ['hair', '💇 Cabelo'], ['clothes', '👕
 export function mount(root, { query }) {
   const profile = store.state.profile;
   const first = query.first === '1';
-  const next = query.next && query.next.startsWith('/') ? query.next : '/world';
+  const next = query.next && query.next.startsWith('/') ? query.next : '/lobby';
   let a = sanitizeAvatar(profile.avatar);
   // peças da Lojinha que esta conta já comprou (as outras nem aparecem aqui)
   const boughtAccessories = () => PREMIUM_ACCESSORIES.filter((o) => (profile.inventory || []).some((id) => shopItem(id)?.acc === o.id));

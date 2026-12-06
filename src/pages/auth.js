@@ -10,7 +10,7 @@ import { toast } from '../components/ui.js';
 export function mount(root, { query }) {
   const backdrop = createBackdrop({ zoom: 2.5, dim: true });
   const local = store.state.backendKind === 'local';
-  const next = query.next && query.next.startsWith('/') ? query.next : '/world';
+  const next = query.next && query.next.startsWith('/') ? query.next : '/lobby';
   let mode = query.mode === 'recovery' ? 'recovery' : query.mode === 'register' ? 'register' : 'login';
 
   const card = h('div', { class: 'panel auth-card' });
@@ -72,7 +72,7 @@ export function mount(root, { query }) {
             await backend.updatePassword(form.querySelector('#au-pass').value);
             await refreshProfile();
             toast('Senha atualizada! ✅', 4000, 'good');
-            navigate('/world', { replace: true });
+            navigate('/lobby', { replace: true });
           }
         } catch (ex) { showErr(ex.message); } finally { submit.disabled = false; }
       },
