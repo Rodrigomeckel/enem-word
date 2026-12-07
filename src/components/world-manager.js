@@ -1,6 +1,6 @@
 // Gerenciar mundos privados: criar o meu, convidar amigos, remover, excluir; aceitar convites e entrar em mundos de amigos.
 // Cada componente recebe `api` (padrão: services/social.js) para poder ser testado sem banco.
-import { h } from './dom.js';
+import { h, fill } from './dom.js';
 import { modal, toast, confirmDialog } from './ui.js';
 import { portrait } from './avatar-view.js';
 import * as social from '../services/social.js';
@@ -26,21 +26,42 @@ function slot({ user, status, extra, cls = '' }) {
     h('div', { class: 'wm-who' }, h('b', null, user.username), h('small', null, status)),
     extra || null);
 }
-const emptySlot = () => h('div', { class: 'wm-slot empty' }, h('span', { class: 'wm-plus', 'aria-hidden': 'true' }, '＋'), h('div', { class: 'wm-who' }, h('b', null, 'Vaga livre'), h('small', null, 'convide um amigo')));
+const emptySlot = () => h('div', { class: 'wm-slot wm-free' }, h('span', { class: 'wm-plus', 'aria-hidden': 'true' }, '＋'), h('div', { class: 'wm-who' }, h('b', null, 'Vaga livre'), h('small', null, 'convide um amigo')));
 
-/** Formulário para quem ainda não tem mundo. */
-export function createWorldForm({ api = social, username = '', onCreated }) {
-  const input = h('input', { class: 'input', type: 'text', maxLength: 30, placeholder: `Mundo de ${username || 'você'}`, 'aria-label': 'Nome do seu mundo', autocomplete: 'off' });
-  const go = button('Criar meu mundo', 'btn-yellow', async () => {
+/** Formulário para quem ainda não tem mundo: explica o que é, mostra as 4 vagas e pede só o nome. */
+export function createWorldForm({ api = social, username = '', avatar = {}, onCreated }) {
+  const input = h('input', { class: 'input wm-input', id: 'wm-name', type: 'text', maxLength: 30, placeholder: `Mundo de ${username || 'você'}`, autocomplete: 'off' });
+  const count = h('span', { class: 'wm-count', 'aria-hidden': 'true' }, '0/30');
+  input.addEventListener('input', () => { count.textContent = `${input.value.length}/30`; });
+  const go = button('✨ Criar meu mundo', 'btn-yellow btn-lg wm-go', async () => {
     await api.createWorld(input.value.trim() || null);
     toast('🌍 Seu mundo foi criado! Agora convide seus amigos.');
     await onCreated?.();
   });
+  go.classList.remove('btn-sm'); // botão principal em tamanho grande
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go.click(); });
-  return h('article', { class: 'wm-card create' },
-    h('h3', null, '🌍 Crie o seu mundo'),
-    h('p', { class: 'pl-note' }, `Um mundo é uma sala só sua: você e até ${MAX_GUESTS} amigos (${MAX} jogadores no total), com conversa e mapa só de vocês. Cada pessoa pode criar apenas um.`),
-    h('div', { class: 'pl-add' }, input, go));
+  const perks = [
+    ['🔒', 'Só vocês', 'entra quem você convidar'],
+    ['👥', `Até ${MAX} jogadores`, `você + ${MAX_GUESTS} amigos`],
+    ['💬', 'Chat e mapa privados', 'sem desconhecidos'],
+  ];
+  return h('article', { class: 'wm-card wm-new wm-hero' },
+    h('div', { class: 'wm-hero-text' },
+      h('div', { class: 'wm-badge', 'aria-hidden': 'true' }, '🌍'),
+      h('h3', null, 'Crie o seu mundo'),
+      h('p', { class: 'wm-lead' }, 'Uma sala só sua para estudar e conversar com os amigos que você convidar.'),
+      h('ul', { class: 'wm-perks' }, perks.map(([icon, title, desc]) =>
+        h('li', null, h('span', { class: 'wm-perk-i', 'aria-hidden': 'true' }, icon), h('div', null, h('b', null, title), h('small', null, desc)))))),
+    h('div', { class: 'wm-hero-form' },
+      h('label', { class: 'wm-label', for: 'wm-name' }, 'Dê um nome ao seu mundo'),
+      h('div', { class: 'wm-input-wrap' }, input, count),
+      go,
+      h('p', { class: 'wm-hint' }, 'Cada pessoa pode criar um único mundo. Dá para mudar o nome depois.'),
+      h('div', { class: 'wm-preview' },
+        h('span', { class: 'wm-preview-label' }, 'Como vai ficar'),
+        h('div', { class: 'wm-preview-slots', 'aria-hidden': 'true' },
+          h('div', { class: 'wm-mini owner' }, portrait(avatar, 3), h('b', null, username || 'Você')),
+          [1, 2, 3].map(() => h('div', { class: 'wm-mini wm-free' }, h('span', { class: 'wm-plus' }, '＋'), h('b', null, 'amigo')))))));
 }
 
 /** Cartão do MEU mundo: vagas, convites, entrar, convidar, renomear e excluir. */
@@ -70,7 +91,7 @@ export function myWorldCard(w, { api = social, reload, onEnter }) {
   async function openInvite() {
     invitePanel.hidden = !invitePanel.hidden;
     if (invitePanel.hidden) return;
-    invitePanel.replaceChildren(h('p', { class: 'pl-note' }, 'Carregando amigos…'));
+    fill(invitePanel, h('p', { class: 'pl-note' }, 'Carregando amigos…'));
     try {
       const taken = new Set([...w.members.map((m) => m.userId), ...w.invites.map((i) => i.userId)]);
       const friends = (await api.listFriends()).filter((f) => !taken.has(f.userId));
@@ -83,7 +104,7 @@ export function myWorldCard(w, { api = social, reload, onEnter }) {
         await reload();
       });
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') send.click(); });
-      invitePanel.replaceChildren(
+      fill(invitePanel,
         left === 0 ? h('p', { class: 'pl-note' }, 'Seu mundo está completo (4 jogadores). Remova alguém para convidar outra pessoa.') : null,
         friends.length
           ? h('div', { class: 'pl-list' }, friends.map((f) => h('div', { class: 'pl-row' },
@@ -95,7 +116,7 @@ export function myWorldCard(w, { api = social, reload, onEnter }) {
             })))))
           : h('p', { class: 'pl-note' }, 'Você ainda não tem amigos para convidar. Adicione um amigo pelo usuário dele (botão 👥 Amigos) — só amigos podem ser convidados.'),
         h('div', { class: 'pl-add' }, input, send));
-    } catch (err) { invitePanel.replaceChildren(h('p', { class: 'pl-note' }, err.message)); }
+    } catch (err) { fill(invitePanel, h('p', { class: 'pl-note' }, err.message)); }
   }
 
   // ── renomear ──
@@ -145,14 +166,14 @@ export function inviteCard(inv, { api = social, reload }) {
 }
 
 /** Janela "Meu mundo" para abrir de dentro do jogo (dono gerencia sem sair do mapa). */
-export async function openMyWorldModal({ api = social, username = '' } = {}) {
+export async function openMyWorldModal({ api = social, username = '', avatar = {} } = {}) {
   const body = h('div', null, h('p', { class: 'pl-empty' }, 'Carregando…'));
   const m = modal({ title: 'Meu mundo', wide: true, body });
   async function reload() {
     try {
       const mine = (await api.myWorlds()).find((w) => w.isOwner);
-      body.replaceChildren(mine ? myWorldCard(mine, { api, reload }) : createWorldForm({ api, username, onCreated: reload }));
-    } catch (err) { body.replaceChildren(h('p', { class: 'pl-empty' }, err.message)); }
+      fill(body, mine ? myWorldCard(mine, { api, reload }) : createWorldForm({ api, username, avatar, onCreated: reload }));
+    } catch (err) { fill(body, h('p', { class: 'pl-empty' }, err.message)); }
   }
   await reload();
   return m;

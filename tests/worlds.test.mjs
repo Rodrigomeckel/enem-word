@@ -71,3 +71,16 @@ test('o jogo continua passando o mundo pelas chamadas e trata os erros do servid
   assert.match(src, /p_world: worldId/);
   assert.match(src, /e\.code = err\?\.code/);
 });
+
+test('telas do lobby: nenhuma classe CSS colide com as do site (ex.: "create" tem min-height de tela inteira) e nada escreve "null" na tela', () => {
+  const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+  const sources = ['components/world-manager.js', 'pages/lobby.js'].map(read).join('\n');
+  const siteCss = ['styles/base.css', 'styles/pages.css'].map(read).join('\n');
+  const used = new Set([...sources.matchAll(/class: [`'"]([^`'"]+)[`'"]/g)].flatMap((m) => m[1].replace(/\$\{[^}]*\}/g, ' ').split(/\s+/)).filter((c) => /^[a-z][a-z0-9-]*$/.test(c) && !c.startsWith('btn') && !c.startsWith('pl-') && !c.startsWith('wm-')));
+  for (const c of used) {
+    if (['inner', 'inner-wrap', 'inner-head', 'input', 'lobby-body', 'tabs', 'tab'].includes(c)) continue; // classes do site usadas de propósito
+    assert.ok(!new RegExp(`\\.${c}\\b`).test(siteCss), `a classe "${c}" já existe no CSS do site: use o prefixo wm-`);
+  }
+  // replaceChildren(null) escreve o texto "null": use fill() de components/dom.js
+  assert.ok(!/replaceChildren\(/.test(sources), 'use fill() em vez de replaceChildren() nas telas do lobby');
+});

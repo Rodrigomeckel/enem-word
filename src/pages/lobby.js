@@ -1,6 +1,6 @@
 // Lobby: escolha seu mundo antes de entrar no mapa. Mundos são privados (você + até 3 amigos).
 // Com o modo local (sem Supabase) não há multiplayer: vai direto ao mapa.
-import { h } from '../components/dom.js';
+import { h, fill } from '../components/dom.js';
 import { navigate } from '../router.js';
 import { store } from '../store.js';
 import { toast } from '../components/ui.js';
@@ -30,14 +30,14 @@ export function mount(root, { api = social } = {}) {
 
   async function load(silent = false) {
     const my = ++seq;
-    if (!silent) body.replaceChildren(h('p', { class: 'pl-empty' }, 'Carregando seus mundos…'));
+    if (!silent) fill(body, h('p', { class: 'pl-empty' }, 'Carregando seus mundos…'));
     try {
       const [worlds, invites] = await Promise.all([api.myWorlds(), api.myWorldInvites()]);
       if (dead || my !== seq) return;
       render(worlds, invites);
     } catch (err) {
       if (dead || my !== seq) return;
-      body.replaceChildren(h('div', { class: 'pl-empty' }, h('p', null, err.message), h('button', { class: 'btn btn-yellow btn-sm', type: 'button', onclick: () => load() }, 'Tentar de novo')));
+      fill(body, h('div', { class: 'pl-empty' }, h('p', null, err.message), h('button', { class: 'btn btn-yellow btn-sm', type: 'button', onclick: () => load() }, 'Tentar de novo')));
     }
   }
   const reload = () => load(true);
@@ -46,17 +46,17 @@ export function mount(root, { api = social } = {}) {
     const mine = worlds.find((w) => w.isOwner);
     const guest = worlds.filter((w) => !w.isOwner);
     const cur = store.state.world;
-    body.replaceChildren(
+    fill(body,
       cur ? h('div', { class: 'wm-resume' }, h('span', null, `Você estava em “${cur.nome}”.`), h('button', { class: 'btn btn-mint btn-sm', type: 'button', onclick: () => navigate('/world') }, 'Continuar')) : null,
       invites.length ? h('section', null, h('h2', { class: 'pl-h' }, `✉️ Convites recebidos (${invites.length})`), h('div', { class: 'wm-list' }, invites.map((i) => inviteCard(i, { api, reload })))) : null,
       h('section', null, h('h2', { class: 'pl-h' }, 'Meu mundo'),
-        mine ? myWorldCard(mine, { api, reload, onEnter: enter }) : createWorldForm({ api, username: store.state.profile?.username, onCreated: reload })),
+        mine ? myWorldCard(mine, { api, reload, onEnter: enter }) : createWorldForm({ api, username: store.state.profile?.username, avatar: store.state.profile?.avatar, onCreated: reload })),
       guest.length ? h('section', null, h('h2', { class: 'pl-h' }, 'Mundos de amigos'), h('div', { class: 'wm-list' }, guest.map((w) => guestWorldCard(w, { api, reload, onEnter: enter })))) : null,
       h('p', { class: 'pl-note wm-foot' }, 'Cada mundo é privado e comporta até 4 jogadores. Só você e quem você convidar entram, veem e conversam por lá.'));
   }
 
   const solo = () => { clearWorld(); navigate('/world'); };
-  const page = h('div', { class: 'inner' }, h('div', { class: 'inner-wrap' },
+  const page = h('div', { class: 'inner' }, h('div', { class: 'inner-wrap wm-wrap' },
     h('header', { class: 'inner-head' },
       h('a', { class: 'btn btn-ghost btn-sm', href: '#/' }, '← Início'),
       h('h1', null, '🌍 Escolha seu mundo'),

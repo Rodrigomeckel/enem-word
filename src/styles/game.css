@@ -164,9 +164,9 @@ body.in-world .toasts { bottom: calc(120px + var(--safe-b)); }
 @media (max-width: 520px) { .shop-grid { grid-template-columns: 1fr; } }
 
 /* ───────── Mundos privados (lobby) ───────── */
-.lobby-body { display: grid; gap: 14px; }
+.lobby-body { display: grid; gap: 14px; align-content: start; }
 .wm-list { display: grid; gap: 12px; }
-.wm-card { display: grid; gap: 12px; padding: 14px; border: 3px solid var(--line); border-radius: 18px; background: #120d36; }
+.wm-card { display: grid; gap: 12px; align-content: start; padding: 14px; border: 3px solid var(--line); border-radius: 18px; background: #120d36; }
 .wm-card.mine { border-color: #c79a0a; }
 .wm-card.invite { border-color: #1d9d6c; }
 .wm-card h3 { margin: 0; font-size: 1.15rem; }
@@ -175,7 +175,7 @@ body.in-world .toasts { bottom: calc(120px + var(--safe-b)); }
 .wm-slot { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 3px solid var(--line); border-radius: 14px; background: #1b1450; min-width: 0; }
 .wm-slot.owner { border-color: #c79a0a; }
 .wm-slot.pending { opacity: .75; border-style: dashed; }
-.wm-slot.empty { opacity: .55; border-style: dashed; background: transparent; }
+.wm-slot.wm-free { opacity: .55; border-style: dashed; background: transparent; }
 .wm-plus { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: #281d58; font-size: 1.4rem; color: var(--muted); }
 .wm-who { display: grid; min-width: 0; flex: 1; }
 .wm-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -189,3 +189,46 @@ body.in-world .toasts { bottom: calc(120px + var(--safe-b)); }
 .wm-solo { display: flex; justify-content: center; padding: 8px 0 24px; }
 .wm-foot { text-align: center; }
 @media (max-width: 520px) { .wm-slots { grid-template-columns: 1fr; } }
+
+/* ───────── Mundos: tela "Crie o seu mundo" ───────── */
+.wm-hero { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 26px; padding: 26px; align-items: center;
+  background: radial-gradient(120% 140% at 0% 0%, rgba(255, 210, 63, .12), transparent 55%), linear-gradient(160deg, #1d1553, #120d36);
+  border-color: #6b57d6; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.wm-hero-text { display: grid; gap: 12px; align-content: center; }
+.wm-badge { width: 76px; height: 76px; display: grid; place-items: center; font-size: 2.6rem; border-radius: 22px;
+  background: linear-gradient(160deg, #3a2b8a, #231a5e); border: 3px solid #6b57d6; box-shadow: 0 6px 0 #170f44, 0 0 24px rgba(107, 87, 214, .45); }
+.wm-hero h3 { margin: 0; font-size: 1.7rem; line-height: 1.15; }
+.wm-lead { margin: 0; color: #cfc8ff; font-weight: 700; font-size: 1.02rem; line-height: 1.5; max-width: 38ch; }
+.wm-perks { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; }
+.wm-perks li { display: flex; align-items: center; gap: 12px; }
+.wm-perk-i { flex: none; width: 40px; height: 40px; display: grid; place-items: center; font-size: 1.25rem; border-radius: 12px; background: #281d58; border: 2px solid var(--line); }
+.wm-perks div { display: grid; line-height: 1.25; }
+.wm-perks b { font-size: .98rem; }
+.wm-perks small { color: var(--muted); font-weight: 700; }
+.wm-hero-form { display: grid; gap: 10px; align-content: center; padding: 20px; border-radius: 18px; background: rgba(8, 5, 32, .55); border: 2px solid rgba(107, 87, 214, .45); }
+.wm-label { font-weight: 900; font-size: .85rem; letter-spacing: .04em; text-transform: uppercase; color: var(--yellow); }
+.wm-input-wrap { position: relative; }
+.wm-input { width: 100%; height: 52px; min-height: 52px; padding: 0 64px 0 16px; font-size: 1.05rem; box-sizing: border-box; }
+.wm-count { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: .78rem; font-weight: 800; color: var(--muted); pointer-events: none; }
+.wm-go { width: 100%; justify-content: center; }
+.wm-hint { margin: 0; text-align: center; color: var(--muted); font-weight: 700; font-size: .85rem; }
+.wm-preview { display: grid; gap: 8px; margin-top: 6px; padding-top: 14px; border-top: 2px dashed rgba(107, 87, 214, .4); }
+.wm-preview-label { font-size: .75rem; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.wm-preview-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.wm-mini { display: grid; justify-items: center; align-content: center; gap: 4px; padding: 8px 4px; min-width: 0; border-radius: 14px; background: #1b1450; border: 2px solid var(--line); }
+.wm-mini.owner { border-color: #c79a0a; }
+.wm-mini.wm-free { background: transparent; border-style: dashed; opacity: .6; min-height: 78px; }
+.wm-mini b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .72rem; }
+.wm-mini .wm-plus { width: 36px; height: 36px; font-size: 1.1rem; }
+@media (max-width: 760px) {
+  .wm-hero { grid-template-columns: 1fr; gap: 18px; padding: 18px; }
+  .wm-hero h3 { font-size: 1.45rem; }
+  .wm-badge { width: 64px; height: 64px; font-size: 2.2rem; }
+  .wm-hero-form { padding: 16px; }
+}
+
+/* lobby: nada pode alargar a página além da tela (evita rolagem lateral no celular) */
+.wm-wrap { grid-template-columns: minmax(0, 1fr); }
+.wm-wrap .inner-head h1 { min-width: 0; }
+.wm-solo .btn { white-space: normal; text-align: center; max-width: 100%; }
+.wm-go { min-height: 54px; font-size: 1.05rem; }

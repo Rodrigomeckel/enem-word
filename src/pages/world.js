@@ -214,7 +214,7 @@ export function mount(root, { query }) {
       ['btn-pink', '🛍️', 'Ir à Lojinha', () => engine.travelTo('loja')],
       ...(presence.enabled ? [['btn-pink', '👥', 'Jogadores online', () => openPlayers()]] : []),
       ...(getBackend().kind === 'supabase' ? [['btn-yellow', '🌍', myWorld ? 'Trocar de mundo' : 'Jogar com amigos', () => navigate('/lobby')]] : []),
-      ...(getBackend().kind === 'supabase' && myWorld?.isOwner ? [['btn-mint', '🛠️', 'Gerenciar meu mundo', () => openMyWorldModal({ username: store.state.profile?.username })]] : []),
+      ...(getBackend().kind === 'supabase' && myWorld?.isOwner ? [['btn-mint', '🛠️', 'Gerenciar meu mundo', () => openMyWorldModal({ username: store.state.profile?.username, avatar: store.state.profile?.avatar })]] : []),
       ['btn-sky', '📚', 'Banco de questões', () => navigate('/bank')],
       ['btn-mint', '📝', 'Montar simulado', () => openQuizSetup({ mode: 'simulado' })],
       ['btn-pink', '🎨', 'Meu personagem', () => navigate('/create')],

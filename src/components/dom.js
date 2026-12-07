@@ -26,6 +26,12 @@ function append(el, children) {
   }
 }
 
+/** Troca o conteúdo de `el`. Ignora null/false (replaceChildren(null) escreveria o texto "null"). */
+export const fill = (el, ...nodes) => {
+  el.replaceChildren(...nodes.flat(Infinity).filter((n) => n != null && n !== false).map((n) => (n instanceof Node ? n : document.createTextNode(String(n)))));
+  return el;
+};
+
 export const clear = (el) => { while (el.firstChild) el.removeChild(el.firstChild); return el; };
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
