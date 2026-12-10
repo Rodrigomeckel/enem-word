@@ -238,6 +238,8 @@ export class SupabaseBackend {
   async importOfficial({ years, onProgress = () => {}, api = new EnemApi({ timeoutMs: 20000 }) } = {}) {
     const exams = await api.listExams();
     let found = 0; let saved = 0;
+    const rejected = {};   // motivo → quantas questões foram descartadas (ex.: sem_gabarito, alternativa_vazia)
+    const failed = [];     // anos que deram erro (o importador segue para os outros em vez de parar tudo)
     const flush = async (batch) => {
       if (!batch.length) return;
       const items = batch.map((q) => ({
@@ -249,14 +251,17 @@ export class SupabaseBackend {
     for (const year of years) {
       const exam = exams.find((e) => e.year === year);
       if (!exam) continue;
+      let apiError = null;   // só falha da API do ENEM pula o ano; erro do banco (ex.: sem permissão) continua parando tudo
       for (const language of exam.languages.length ? exam.languages : [undefined]) {
         const seen = new Set();
         for (let offset = 0; ; offset += 50) {
           onProgress({ phase: 'buscando', year, found, saved });
-          const { total, questions } = await api.page(year, { offset, limit: 50, language });
+          let page;
+          try { page = await api.page(year, { offset, limit: 50, language }); } catch (err) { apiError = err; break; }
+          const { total, questions } = page;
           const batch = [];
           for (const raw of questions) {
-            const q = normalizeQuestion(raw, exam);
+            const q = normalizeQuestion(raw, exam, rejected);
             if (q && !seen.has(q.id)) { seen.add(q.id); batch.push(q); }
           }
           found += batch.length;
@@ -265,10 +270,12 @@ export class SupabaseBackend {
           onProgress({ phase: 'salvando', year, found, saved });
           if (!questions.length || offset + 50 >= total) break;
         }
+        if (apiError) break;
       }
+      if (apiError) failed.push({ year, message: apiError.message });
     }
     onProgress({ phase: 'pronto', found, saved });
-    return { found, saved };
+    return { found, saved, rejected, failed };
   }
 
   async _pick(filters, count, { balanced = false, rng } = {}) {

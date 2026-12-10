@@ -217,6 +217,7 @@ export function guestWorldCard(w, { api = social, reload, onEnter }) {
  */
 export function inviteCard(inv, { api = social, reload, inWorld = false }) {
   let blocked = inWorld;
+  let otherWorld = null;   // já sou convidado do mundo de outro amigo (só é permitido um): { id, nome, ownerName }
   const box = h('article', { class: 'wm-ticket' });
   const decline = () => button('Agora não', 'btn-ghost wm-wide', async () => { await api.respondWorldInvite(inv.id, false); await reload(); }, { big: true });
 
@@ -230,9 +231,19 @@ export function inviteCard(inv, { api = social, reload, inWorld = false }) {
         toast(`🌍 Pronto! Você já pode entrar em “${r?.nome || inv.worldNome}”.`, 5000);
         await reload();
       } catch (err) {
+        if (err.code === 'WD003') {                 // só um mundo de amigo por pessoa: descobre qual para oferecer "Sair dele"
+          const g = (await api.myWorlds()).find((w) => !w.isOwner);
+          otherWorld = g ? { id: g.id, nome: g.nome, ownerName: g.owner?.username || '' } : { id: null, nome: 'outro mundo', ownerName: '' };
+          draw(); return;
+        }
         if (err.code !== 'WD002') throw err;
         blocked = true; draw();                     // o servidor disse: você está dentro de um mundo
       }
+    }, { big: true });
+    const leaveOther = button('🚪 Sair de ' + (otherWorld?.nome || 'outro mundo'), 'btn-yellow wm-wide', async () => {
+      if (otherWorld?.id) await api.leaveWorld(otherWorld.id);
+      otherWorld = null; draw();
+      toast('Você saiu do outro mundo. Agora é só aceitar o convite! ✅', 4500);
     }, { big: true });
     const leave = button('🚪 Sair do mundo atual', 'btn-yellow wm-wide', async () => {
       await api.leave(); clearWorld(); blocked = false; draw();
@@ -251,7 +262,12 @@ export function inviteCard(inv, { api = social, reload, inWorld = false }) {
         youSeat,
         Array.from({ length: freeCount }, () => h('div', { class: 'wm-tseat free' }, h('span', { class: 'wm-plus' }, '＋'), h('small', null, 'livre')))),
       h('p', { class: 'wm-ticket-count' }, `${members.length}/${MAX} jogadores · a sua vaga está reservada`),
-      blocked
+      otherWorld
+        ? h('div', { class: 'wm-warn', role: 'alert' },
+          h('b', null, '🌍 Você já está no mundo de outro amigo'),
+          h('p', null, `Cada pessoa pode ficar em apenas um mundo de amigo${otherWorld.ownerName ? ` (agora: o mundo de ${otherWorld.ownerName})` : ''}, além do próprio. Para aceitar este convite, saia do outro mundo.`),
+          leaveOther, decline())
+        : blocked
         ? h('div', { class: 'wm-warn', role: 'alert' },
           h('b', null, '🚪 Você está dentro de um mundo'),
           h('p', null, 'Para aceitar este convite, primeiro saia do mundo em que você está. É rapidinho!'),

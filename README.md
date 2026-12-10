@@ -189,3 +189,10 @@ O `02-online.sql` **não** recria a entrada sem convite: rodá-lo de novo não d
   A tela explica e oferece **"Sair do mundo atual"**; depois é só aceitar. Recusar convites é sempre permitido.
 - **Interface:** "cadeiras" grandes (toque numa vaga livre para convidar), janela própria de convidar com botões grandes e bolinhas de vagas,
   "Opções" (renomear/excluir) e o convite recebido em formato de ingresso com as 4 vagas. Testado de 360 px a computador.
+
+
+## Ajustes da etapa 6 (`supabase/06-ajustes.sql`)
+- **Um mundo de amigo por pessoa** (além do próprio): trava no banco (gatilho + `respond_world_invite`, erro `WD003`); o convite mostra "Sair do outro mundo".
+- **Chat de 1 minuto:** a política de leitura só mostra mensagens com menos de 1 minuto e elas são apagadas do banco (pg_cron a cada 30 s + limpeza a cada mensagem enviada).
+- **Importação automática das questões oficiais:** `auto_import_enem()` (extensões `http` + `pg_cron`) roda a cada 5 min, 2 páginas por vez, lembra onde parou (`import_state`), confere 1x/dia se saiu prova nova (testa 2024 em diante) e registra por que descartou questões. Acompanhe com `select * from import_state order by year desc;`.
+- Alternativas que na API são só imagem agora são importadas (`![](https://…)`) e desenhadas no jogo.

@@ -299,3 +299,4 @@ mark.iss:focus-visible { outline: 3px solid var(--violet); }
 @media (max-width: 640px) { .es-actions .btn-lg { margin-left: 0; width: 100%; } .es-text { min-height: 300px; font-size: 1rem; } }
 
 .es-reps .btn { text-transform: none; letter-spacing: 0; font-size: .95rem; }
+.opt-img{max-width:100%;max-height:200px;background:#fff;border-radius:6px;display:block}

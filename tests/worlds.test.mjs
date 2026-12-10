@@ -97,3 +97,17 @@ test('nenhuma tela usa "algo.length && h(...)": com lista vazia isso devolve 0 e
   }
   assert.deepEqual(bad, [], `use "cond ? h(...) : null": ${bad.join(', ')}`);
 });
+
+// ───────── 06-ajustes.sql ─────────
+import { readFileSync as _rf } from 'node:fs';
+test('06-ajustes.sql: um mundo de amigo por pessoa, chat de 1 minuto e importação automática agendada', () => {
+  const s = _rf(new URL('../supabase/06-ajustes.sql', import.meta.url), 'utf8');
+  assert.match(s, /WD003/);
+  assert.match(s, /create trigger world_members_guest_limit before insert on public\.world_members/);
+  assert.doesNotMatch(s, />= 10/);                                        // o antigo limite de 10 mundos de convidado saiu
+  assert.match(s, /created_at > now\(\) - interval '1 minute'/);          // leitura do chat
+  assert.match(s, /created_at < now\(\) - interval '1 minute'/);          // apagamento
+  assert.match(s, /cron\.schedule\('enem-limpa-chat'/);
+  assert.match(s, /cron\.schedule\('enem-auto-import'/);
+  assert.match(s, /revoke all on function public\.auto_import_enem\(integer\) from public, anon, authenticated/);
+});

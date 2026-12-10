@@ -75,9 +75,20 @@ test('importOfficial ignora anos que a API não tem e propaga erro de permissão
   const b = new SupabaseBackend({});
   b.sb = fakeSb({});
   const none = await b.importOfficial({ years: [1999], api: fakeEnemApi({}) });
-  assert.deepEqual(none, { found: 0, saved: 0 });
+  assert.deepEqual(none, { found: 0, saved: 0, rejected: {}, failed: [] });
   b.sb.rpc = async () => ({ data: null, error: { message: 'Apenas administradores podem importar questões.' } });
   await assert.rejects(() => b.importOfficial({ years: [2023], api: fakeEnemApi({ 2023: [raw(1)] }) }), /administradores/);
+});
+
+test('importOfficial: falha da API num ano não derruba os outros e é relatada', async () => {
+  const b = new SupabaseBackend({});
+  b.sb = fakeSb({});
+  const api = fakeEnemApi({ 2023: [raw(1), raw(2)] });
+  const basePage = api.page.bind(api);
+  api.page = async (year, o) => { if (year === 2022) throw new Error('API do ENEM respondeu 500'); return basePage(year, o); };
+  const r = await b.importOfficial({ years: [2022, 2023], api });
+  assert.equal(r.found, 2);
+  assert.deepEqual(r.failed, [{ year: 2022, message: 'API do ENEM respondeu 500' }]);
 });
 
 test('pickQuestions: sem oficial para a matéria, relaxa matéria/dificuldade e segue com oficiais da área', async () => {

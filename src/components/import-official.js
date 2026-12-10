@@ -47,12 +47,16 @@ export async function openImportOfficial() {
     if (!years.length) { toast('Escolha ao menos uma prova.', 3000, 'bad'); return; }
     running = true; go.disabled = true; bar.hidden = false; bar.removeAttribute('value');
     try {
-      const { found, saved } = await backend.importOfficial({
+      const { found, saved, rejected = {}, failed = [] } = await backend.importOfficial({
         years, api,
         onProgress: (p) => { status.textContent = p.phase === 'pronto' ? '' : `${p.phase === 'buscando' ? 'Buscando' : 'Salvando'} ${p.year}… ${p.found} encontradas · ${p.saved} novas no banco`; },
       });
       bar.hidden = true;
-      status.textContent = `Pronto! ${found} questões encontradas, ${saved} novas salvas${found - saved ? ` (${found - saved} já estavam no banco)` : ''}.`;
+      const motivos = { sem_gabarito: 'anuladas/sem gabarito', alternativa_vazia: 'alternativa vazia', alternativas_invalidas: 'alternativas inválidas', sem_texto: 'sem enunciado', disciplina_desconhecida: 'disciplina desconhecida' };
+      const descartes = Object.entries(rejected).map(([k, n]) => `${n} ${motivos[k] || k}`).join(', ');
+      status.textContent = `Pronto! ${found} questões encontradas, ${saved} novas salvas${found - saved ? ` (${found - saved} já estavam no banco)` : ''}.`
+        + (descartes ? ` Descartadas: ${descartes}.` : '')
+        + (failed.length ? ` Falhou em: ${failed.map((f) => `${f.year} (${f.message})`).join('; ')} — tente de novo.` : '');
       toast(`✅ ${saved} questões oficiais importadas!`, 5000);
     } catch (err) {
       bar.hidden = true;

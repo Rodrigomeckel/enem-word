@@ -11,6 +11,13 @@ import { getActiveQuiz, clearActiveQuiz, beginQuiz, startRecommended, setReturnM
 import { applyProfileUpdate } from '../services/progress.js';
 import { sfx } from '../services/sfx.js';
 
+// Alternativa que é só uma figura vem como `![](https://…)`: desenha a imagem em vez do texto.
+function optContent(text) {
+  const m = /^!\[[^\]]*]\((https:\/\/[^)\s]+)\)$/.exec(String(text));
+  return m ? h('img', { class: 'opt-img', src: m[1], alt: 'Alternativa em imagem', loading: 'lazy', referrerpolicy: 'no-referrer' }) : text;
+}
+
+
 export function mount(root) {
   const s = getActiveQuiz();
   if (!s) { navigate('/world', { replace: true }); return; }
@@ -95,7 +102,7 @@ export function mount(root) {
         return h('button', {
           type: 'button', class: `opt ${cls}`, role: 'radio', 'aria-checked': String(sel), disabled: done && false,
           onclick: () => { if (!done && !s.isFinished) { s.choose(L); sfx.click(); draw(); } },
-        }, h('span', { class: 'opt-l' }, done && cls === 'correct' ? '✓' : done && cls === 'wrong' ? '✗' : L), h('span', { class: 'opt-t' }, text));
+        }, h('span', { class: 'opt-l' }, done && cls === 'correct' ? '✓' : done && cls === 'wrong' ? '✗' : L), h('span', { class: 'opt-t' }, optContent(text)));
       }));
     sheet.replaceChildren(
       h('div', { class: 'sheet-meta' },
@@ -309,7 +316,7 @@ export function mount(root) {
         h('div', { class: 'opts static' }, it.q.alternativas.map((t, k) => {
           const L = LETTERS[k];
           const cls = L === r?.resposta ? 'correct' : it.choice === L ? 'wrong' : 'dim';
-          return h('div', { class: `opt ${cls}` }, h('span', { class: 'opt-l' }, L), h('span', { class: 'opt-t' }, t));
+          return h('div', { class: `opt ${cls}` }, h('span', { class: 'opt-l' }, L), h('span', { class: 'opt-t' }, optContent(t)));
         })),
         h('p', { class: 'hint' }, it.choice ? `Sua resposta: ${it.choice} · Correta: ${r?.resposta}` : `Em branco · Correta: ${r?.resposta}`),
         h('p', { class: 'fb-exp' }, h('b', null, 'Explicação: '), r?.explicacao || '—'),

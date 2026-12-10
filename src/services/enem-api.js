@@ -27,28 +27,40 @@ const IMG_MD = /!\[[^\]]*]\((https?:\/\/[^)\s]+)\)/g;
 const safeUrl = (u) => (typeof u === 'string' && /^https:\/\//i.test(u) ? u : null);
 const clean = (s) => String(s ?? '').replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 
-/** Converte uma questão da API para o formato do jogo; devolve null se não for utilizável. */
-export function normalizeQuestion(raw, exam = {}) {
-  if (!raw || typeof raw !== 'object') return null;
+/**
+ * Converte uma questão da API para o formato do jogo; devolve null se não for utilizável.
+ * `why` (opcional): objeto que recebe a contagem dos motivos de descarte (para o importador mostrar por que faltam questões).
+ * Alternativa que na API é só uma figura vira o texto `![](https://…)`; o jogo desenha a imagem (ver optContent em pages/quiz.js).
+ */
+export function normalizeQuestion(raw, exam = {}, why = null) {
+  const no = (k) => { if (why) why[k] = (why[k] || 0) + 1; return null; };
+  if (!raw || typeof raw !== 'object') return no('invalida');
   const year = Number(raw.year ?? exam.year);
   const disc = DISCIPLINE[String(raw.discipline || '').toLowerCase()];
-  if (!year || !disc) return null;
+  if (!year) return no('sem_ano');
+  if (!disc) return no('disciplina_desconhecida');
 
   const alts = Array.isArray(raw.alternatives) ? raw.alternatives : [];
-  if (alts.length !== 5) return null;
+  if (alts.length !== 5) return no('alternativas_invalidas');
   const byLetter = new Map(alts.map((a) => [String(a.letter || '').toUpperCase(), a]));
-  if (!LETTERS.every((l) => byLetter.has(l))) return null;
-  const alternativas = LETTERS.map((l) => clean(byLetter.get(l).text));
-  if (alternativas.some((t) => !t)) return null; // alternativa só com imagem: não suportado ainda
+  if (!LETTERS.every((l) => byLetter.has(l))) return no('alternativas_invalidas');
+  const alternativas = LETTERS.map((l) => {
+    const a = byLetter.get(l);
+    const t = clean(a.text);
+    if (t) return t;
+    const f = safeUrl(typeof a.file === 'string' ? a.file : a.file?.url);
+    return f ? `![](${f})` : '';
+  });
+  if (alternativas.some((t) => !t)) return no('alternativa_vazia');
 
   let resposta = String(raw.correctAlternative || '').toUpperCase();
   if (!LETTERS.includes(resposta)) resposta = alts.find((a) => a.isCorrect)?.letter?.toUpperCase() || '';
-  if (!LETTERS.includes(resposta)) return null; // anulada / sem gabarito
+  if (!LETTERS.includes(resposta)) return no('sem_gabarito'); // anulada / sem gabarito
 
   const images = [];
   const strip = (t) => String(t ?? '').replace(IMG_MD, (_, u) => { images.push(u); return ''; });
   const texto = [strip(raw.context), strip(raw.alternativesIntroduction)].map(clean).filter(Boolean).join('\n\n');
-  if (!texto) return null;
+  if (!texto) return no('sem_texto');
   for (const f of Array.isArray(raw.files) ? raw.files : []) images.push(typeof f === 'string' ? f : f?.url);
   const imagens = [...new Set(images.map(safeUrl).filter(Boolean))];
 
@@ -96,6 +108,16 @@ export class EnemApi {
     const data = await getJson(`${this.base}/exams`, this.opts);
     const list = (Array.isArray(data) ? data : data?.exams || []).map((e) => ({ year: Number(e.year), languages: (e.languages || []).map((l) => l.value || l) })).filter((e) => e.year);
     if (!list.length) throw new Error('A API não devolveu provas.');
+    // A lista da API pode demorar a mostrar a prova mais nova: testa os anos seguintes ao último listado (até o ano atual).
+    const known = new Set(list.map((e) => e.year));
+    const thisYear = new Date().getFullYear();
+    const probes = [];
+    for (let y = Math.max(2024, Math.max(...known) + 1); y <= thisYear; y++) if (!known.has(y)) probes.push(y);
+    const found = await Promise.allSettled(probes.map(async (y) => {
+      const { total, questions } = await this.page(y, { limit: 1, offset: 0 });
+      return total > 0 || questions.length > 0 ? { year: y, languages: [] } : null;
+    }));
+    for (const r of found) if (r.status === 'fulfilled' && r.value) list.push(r.value);
     this.exams = list.sort((a, b) => b.year - a.year);
     return this.exams;
   }
