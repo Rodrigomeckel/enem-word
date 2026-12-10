@@ -99,7 +99,10 @@ const world = (w) => ({
 export async function myWorlds() { return ((await call('my_worlds')) || []).map(world); }
 export async function myWorldInvites() {
   const rows = (await call('my_world_invites')) || [];
-  return rows.map((r) => ({ id: r.id, worldId: r.world_id, worldNome: r.world_nome, ownerUsername: r.owner_username, ownerAvatar: sanitizeAvatar(r.owner_avatar) }));
+  return rows.map((r) => ({
+    id: r.id, worldId: r.world_id, worldNome: r.world_nome, ownerUsername: r.owner_username, ownerAvatar: sanitizeAvatar(r.owner_avatar),
+    members: (r.members || []).map((m) => ({ username: m.username, avatar: sanitizeAvatar(m.avatar), role: m.role })), // quem já está no mundo
+  }));
 }
 export const createWorld = (nome) => call('create_world', { p_nome: nome || null });
 export const renameMyWorld = (nome) => call('rename_my_world', { p_nome: nome });

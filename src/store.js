@@ -13,6 +13,9 @@ const state = {
   settings: { ...DEFAULT_SETTINGS },
   backendKind: 'local',
   world: null, // mundo privado escolhido no lobby: { id, nome, owner, isOwner } (null = modo solo)
+  inWorld: false,   // true enquanto o mapa de um mundo privado está aberto (aceitar outro convite exige sair antes)
+  worldInvites: 0,  // convites de mundo pendentes para mim
+  inviteTick: 0,    // muda quando a lista de convites muda: as telas se atualizam na hora
   backendIssueDetail: '',
   backendIssue: null, // 'schema' | 'load' quando o Supabase está configurado mas não pôde ser usado
 };

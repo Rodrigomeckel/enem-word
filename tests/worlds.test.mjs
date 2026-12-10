@@ -74,7 +74,7 @@ test('o jogo continua passando o mundo pelas chamadas e trata os erros do servid
 
 test('telas do lobby: nenhuma classe CSS colide com as do site (ex.: "create" tem min-height de tela inteira) e nada escreve "null" na tela', () => {
   const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
-  const sources = ['components/world-manager.js', 'pages/lobby.js'].map(read).join('\n');
+  const sources = ['components/world-manager.js', 'components/invite-banner.js', 'pages/lobby.js'].map(read).join('\n');
   const siteCss = ['styles/base.css', 'styles/pages.css'].map(read).join('\n');
   const used = new Set([...sources.matchAll(/class: [`'"]([^`'"]+)[`'"]/g)].flatMap((m) => m[1].replace(/\$\{[^}]*\}/g, ' ').split(/\s+/)).filter((c) => /^[a-z][a-z0-9-]*$/.test(c) && !c.startsWith('btn') && !c.startsWith('pl-') && !c.startsWith('wm-')));
   for (const c of used) {
@@ -83,4 +83,17 @@ test('telas do lobby: nenhuma classe CSS colide com as do site (ex.: "create" te
   }
   // replaceChildren(null) escreve o texto "null": use fill() de components/dom.js
   assert.ok(!/replaceChildren\(/.test(sources), 'use fill() em vez de replaceChildren() nas telas do lobby');
+});
+
+test('nenhuma tela usa "algo.length && h(...)": com lista vazia isso devolve 0 e o 0 aparece escrito na tela', async () => {
+  const { readdirSync } = await import('node:fs');
+  const dirs = ['components', 'pages'];
+  const bad = [];
+  for (const d of dirs) {
+    for (const f of readdirSync(new URL(`../src/${d}/`, import.meta.url)).filter((x) => x.endsWith('.js'))) {
+      const src = readFileSync(new URL(`../src/${d}/${f}`, import.meta.url), 'utf8');
+      src.split('\n').forEach((line, i) => { if (/\.length\s*&&\s*(h\(|\[)/.test(line)) bad.push(`${d}/${f}:${i + 1}`); });
+    }
+  }
+  assert.deepEqual(bad, [], `use "cond ? h(...) : null": ${bad.join(', ')}`);
 });

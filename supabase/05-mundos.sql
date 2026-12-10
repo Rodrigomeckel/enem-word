@@ -6,7 +6,8 @@
 -- Regras (todas valem no servidor, o navegador não consegue burlar):
 --   • cada conta cria no máximo UM mundo (worlds.owner_id é único);
 --   • o dono convida só AMIGOS, no máximo 3 (convidados aceitos + convites pendentes ≤ 3) → 4 jogadores com o dono;
---   • quem aceita o convite passa a poder entrar no mundo; o dono pode remover convidados ou excluir o mundo;
+--   • quem aceita o convite passa a poder entrar no mundo (e só aceita estando FORA de qualquer mundo); o dono pode remover convidados ou excluir o mundo;
+--   • o convite chega em tempo real para quem foi convidado (Realtime + política de leitura só do destinatário);
 --   • world_heartbeat só aceita mundos dos quais a pessoa é membro; o Realtime e o chat usam esse mundo.
 
 -- ───────── tabelas ─────────
@@ -45,6 +46,19 @@ alter table public.worlds enable row level security;
 alter table public.world_members enable row level security;
 alter table public.world_invites enable row level security;
 revoke all on public.worlds, public.world_members, public.world_invites from anon, authenticated;
+
+-- aviso em tempo real: quem é convidado recebe a notificação na hora (o Realtime respeita esta política: cada pessoa
+-- só enxerga os convites feitos PARA ela)
+grant select on public.world_invites to authenticated;
+drop policy if exists "convites: destinatário lê" on public.world_invites;
+create policy "convites: destinatário lê" on public.world_invites for select to authenticated using (invited_user = auth.uid());
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'world_invites') then
+    alter publication supabase_realtime add table public.world_invites;
+  end if;
+end $$;
 
 -- no máximo 4 jogadores por mundo (trava a linha do mundo para duas entradas simultâneas não passarem de 4)
 create or replace function public._world_capacity_guard() returns trigger
@@ -249,10 +263,16 @@ language sql security definer set search_path = public as $$
   where i.id = p_id and i.world_id = w.id and w.owner_id = auth.uid()
 $$;
 
+drop function if exists public.my_world_invites();
 create or replace function public.my_world_invites()
-returns table (id bigint, world_id uuid, world_nome text, owner_username text, owner_avatar jsonb, created_at timestamptz)
+returns table (id bigint, world_id uuid, world_nome text, owner_username text, owner_avatar jsonb, members jsonb, created_at timestamptz)
 language sql stable security definer set search_path = public as $$
-  select i.id, w.id, w.nome, p.username, p.avatar, i.created_at
+  select i.id, w.id, w.nome, p.username, p.avatar,
+         (select coalesce(jsonb_agg(jsonb_build_object('username', mp.username, 'avatar', mp.avatar, 'role', m.role)
+                                    order by (m.role = 'owner') desc, m.joined_at), '[]'::jsonb)
+          from public.world_members m join public.profiles mp on mp.id = m.user_id
+          where m.world_id = w.id and not public._is_blocked(auth.uid(), m.user_id)),
+         i.created_at
   from public.world_invites i
   join public.worlds w on w.id = i.world_id
   join public.profiles p on p.id = w.owner_id
@@ -270,6 +290,11 @@ begin
   if not p_accept then
     delete from public.world_invites where id = inv.id;
     return jsonb_build_object('accepted', false);
+  end if;
+  -- quem está dentro de um mundo precisa sair dele antes de aceitar outro convite (erro WD002: o jogo oferece "Sair do mundo")
+  if exists (select 1 from public.player_status ps
+             where ps.user_id = uid and ps.last_seen > now() - public._online_window() and ps.shard ~ '^w-') then
+    raise exception 'Você está dentro de um mundo agora. Saia dele para aceitar este convite.' using errcode = 'WD002';
   end if;
   select * into w from public.worlds where id = inv.world_id for update;
   if not found then

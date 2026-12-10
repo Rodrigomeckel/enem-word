@@ -4,22 +4,17 @@ import { h, fill } from '../components/dom.js';
 import { navigate } from '../router.js';
 import { store } from '../store.js';
 import { toast } from '../components/ui.js';
-import { openPlayersPanel } from '../components/online-panel.js';
-import { createWorldForm, myWorldCard, guestWorldCard, inviteCard } from '../components/world-manager.js';
+import { createWorldForm, myWorldCard, guestWorldCard, inviteCard, openFriendsPanel } from '../components/world-manager.js';
 import { selectWorld, clearWorld } from '../services/world-session.js';
+import { refreshInvites } from '../services/invites.js';
 import * as social from '../services/social.js';
-
-/** Dependências "vazias" para o painel de jogadores funcionar fora do mapa (só amigos/pedidos/bloqueios). */
-const lobbyDeps = () => ({
-  presence: { enabled: false, peers: new Map(), invisible: false, blockLocal() {}, unblockLocal() {}, async setInvisible() {}, diag: () => ({}) },
-  engine: { world: { rooms: [] }, walkToTile() {} },
-});
 
 export function mount(root, { api = social } = {}) {
   if (store.state.backendKind !== 'supabase') { navigate('/world', { replace: true }); return undefined; }
 
   const body = h('div', { class: 'lobby-body' }, h('p', { class: 'pl-empty' }, 'Carregando seus mundos…'));
   let poll = null;
+  let unsubTick = null;
   let dead = false;
   let seq = 0;
 
@@ -34,21 +29,26 @@ export function mount(root, { api = social } = {}) {
     try {
       const [worlds, invites] = await Promise.all([api.myWorlds(), api.myWorldInvites()]);
       if (dead || my !== seq) return;
+      store.set({ worldInvites: invites.length });
       render(worlds, invites);
     } catch (err) {
       if (dead || my !== seq) return;
       fill(body, h('div', { class: 'pl-empty' }, h('p', null, err.message), h('button', { class: 'btn btn-yellow btn-sm', type: 'button', onclick: () => load() }, 'Tentar de novo')));
     }
   }
-  const reload = () => load(true);
+  const reload = async () => { await load(true); refreshInvites(); };
 
   function render(worlds, invites) {
     const mine = worlds.find((w) => w.isOwner);
     const guest = worlds.filter((w) => !w.isOwner);
     const cur = store.state.world;
     fill(body,
-      cur ? h('div', { class: 'wm-resume' }, h('span', null, `Você estava em “${cur.nome}”.`), h('button', { class: 'btn btn-mint btn-sm', type: 'button', onclick: () => navigate('/world') }, 'Continuar')) : null,
-      invites.length ? h('section', null, h('h2', { class: 'pl-h' }, `✉️ Convites recebidos (${invites.length})`), h('div', { class: 'wm-list' }, invites.map((i) => inviteCard(i, { api, reload })))) : null,
+      cur ? h('div', { class: 'wm-resume' },
+        h('span', null, `Você estava em “${cur.nome}”.`),
+        h('div', { class: 'wm-resume-btns' },
+          h('button', { class: 'btn btn-mint btn-sm', type: 'button', onclick: () => navigate('/world') }, 'Continuar'),
+          h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: async () => { await api.leave?.(); clearWorld(); toast('Você saiu do mundo.'); load(true); } }, 'Sair do mundo'))) : null,
+      invites.length ? h('section', null, h('h2', { class: 'pl-h' }, `✉️ Convites recebidos (${invites.length})`), h('div', { class: 'wm-list' }, invites.map((i) => inviteCard(i, { api, reload, inWorld: !!store.state.inWorld })))) : null,
       h('section', null, h('h2', { class: 'pl-h' }, 'Meu mundo'),
         mine ? myWorldCard(mine, { api, reload, onEnter: enter }) : createWorldForm({ api, username: store.state.profile?.username, avatar: store.state.profile?.avatar, onCreated: reload })),
       guest.length ? h('section', null, h('h2', { class: 'pl-h' }, 'Mundos de amigos'), h('div', { class: 'wm-list' }, guest.map((w) => guestWorldCard(w, { api, reload, onEnter: enter })))) : null,
@@ -60,12 +60,14 @@ export function mount(root, { api = social } = {}) {
     h('header', { class: 'inner-head' },
       h('a', { class: 'btn btn-ghost btn-sm', href: '#/' }, '← Início'),
       h('h1', null, '🌍 Escolha seu mundo'),
-      h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => openPlayersPanel({ ...lobbyDeps(), lobby: true, title: 'Amigos', start: { tab: 'friends' } }) }, '👥 Amigos')),
+      h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: openFriendsPanel }, '👥 Amigos')),
     body,
     h('div', { class: 'wm-solo' }, h('button', { class: 'btn btn-ghost', type: 'button', onclick: solo }, '🚶 Explorar sozinho (sem multiplayer)'))));
   root.append(page);
 
   load();
   poll = setInterval(() => load(true), 8000);
-  return () => { dead = true; clearInterval(poll); };
+  // convite novo (ou cancelado) → a lista se atualiza na hora, sem esperar o ciclo
+  unsubTick = store.subscribe((_s, patch) => { if ('inviteTick' in patch) load(true); });
+  return () => { dead = true; clearInterval(poll); unsubTick?.(); };
 }

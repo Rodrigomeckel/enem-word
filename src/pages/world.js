@@ -213,6 +213,7 @@ export function mount(root, { query }) {
       ['btn-orange', '🏆', 'Ranking', () => navigate('/ranking')],
       ['btn-pink', '🛍️', 'Ir à Lojinha', () => engine.travelTo('loja')],
       ...(presence.enabled ? [['btn-pink', '👥', 'Jogadores online', () => openPlayers()]] : []),
+      ...(getBackend().kind === 'supabase' && store.state.worldInvites > 0 ? [['btn-mint', '✉️', `Convites de mundo (${store.state.worldInvites})`, () => navigate('/lobby')]] : []),
       ...(getBackend().kind === 'supabase' ? [['btn-yellow', '🌍', myWorld ? 'Trocar de mundo' : 'Jogar com amigos', () => navigate('/lobby')]] : []),
       ...(getBackend().kind === 'supabase' && myWorld?.isOwner ? [['btn-mint', '🛠️', 'Gerenciar meu mundo', () => openMyWorldModal({ username: store.state.profile?.username, avatar: store.state.profile?.avatar })]] : []),
       ['btn-sky', '📚', 'Banco de questões', () => navigate('/bank')],
@@ -285,6 +286,7 @@ export function mount(root, { query }) {
   canvas.focus({ preventScroll: true });
   if (presence.enabled) {
     presence.start(); loadFriendIds();
+    store.set({ inWorld: true }); // dentro de um mundo: aceitar outro convite exige sair antes
     setTimeout(() => toast(`🌍 ${myWorld.nome} — você, ${myWorld.isOwner ? 'dono do mundo' : `convidado de ${myWorld.owner}`}`, 4200), 800);
   } else if (store.state.backendIssue) {
     const why = store.state.backendIssue === 'schema'
@@ -304,6 +306,7 @@ export function mount(root, { query }) {
     const next = parseHash().path;
     presence.stop({ away: next === '/quiz' ? 'simulado' : next === '/essay' ? 'redacao' : undefined });
     window.removeEventListener('keydown', onEnterKey);
+    store.set({ inWorld: false });
     chat.destroy();
     const snap = engine.snapshot();
     savePlayerPos({ x: engine.player.x, y: engine.player.y, dir: snap.dir });

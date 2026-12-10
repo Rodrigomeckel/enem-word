@@ -180,3 +180,12 @@ Só **amigos** podem ser convidados: adicione amigos pelo usuário (lobby → �
 **Regras no servidor:** 1 mundo por conta · convites só para amigos · máx. 3 convidados (aceitos + pendentes) · máx. 4 jogadores (gatilho com trava) ·
 `world_heartbeat` só aceita mundos de que a pessoa é membro · chat e Realtime só do mundo atual · o dono remove convidados ou exclui o mundo (todos saem na hora).
 O `02-online.sql` **não** recria a entrada sem convite: rodá-lo de novo não desfaz os mundos privados. Para moderar: `delete from worlds where id = '...';`.
+
+### Convites de mundo (avisos e regras)
+- **Aviso na hora:** quando alguém convida você, aparece uma notificação no topo de **qualquer tela** do jogo (com som e vibração leve), pelo Supabase Realtime
+  (`world_invites`, política que só deixa cada pessoa ver os convites feitos **para ela**). Plano B: confere a cada 60 s e quando a aba volta a ficar visível.
+  Ao abrir o jogo com convites pendentes aparece um único aviso resumido. No mapa, o **Menu** mostra "✉️ Convites de mundo (N)".
+- **Quem está dentro de um mundo não aceita outro convite:** o servidor recusa (erro `WD002`) enquanto a pessoa estiver em qualquer mundo, inclusive fazendo prova/redação.
+  A tela explica e oferece **"Sair do mundo atual"**; depois é só aceitar. Recusar convites é sempre permitido.
+- **Interface:** "cadeiras" grandes (toque numa vaga livre para convidar), janela própria de convidar com botões grandes e bolinhas de vagas,
+  "Opções" (renomear/excluir) e o convite recebido em formato de ingresso com as 4 vagas. Testado de 360 px a computador.

@@ -38,7 +38,7 @@ export function modal({ title, body, actions = [], wide = false, onClose, dismis
   const head = h('div', { class: 'modal-head' },
     h('h2', { id: titleId }, title),
     dismissible && h('button', { class: 'btn btn-ghost btn-sm btn-icon', 'aria-label': 'Fechar', onclick: () => close('x') }, '✕'));
-  const foot = actions.length && h('div', { class: 'modal-actions' },
+  const foot = actions.length ? h('div', { class: 'modal-actions' },
     actions.map((a) => h('button', {
       class: `btn ${a.cls || 'btn-ghost'}`,
       type: 'button',
@@ -46,7 +46,7 @@ export function modal({ title, body, actions = [], wide = false, onClose, dismis
         if (a.onClick) await a.onClick(e, api);
         if (a.close !== false) close(a.label);
       },
-    }, a.label)));
+    }, a.label))) : null; // (usar "&&" aqui devolvia 0 com a lista vazia, e o 0 aparecia escrito na tela)
 
   const box = h('div', { class: `modal panel${wide ? ' wide' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId },
     head, h('div', { class: 'modal-body' }, body), foot);

@@ -78,6 +78,7 @@ export const ONLINE = {
   posKeepaliveMs: 8000, // parado: reenvia a posição de tempos em tempos (quem acabou de entrar também te vê)
   maxRemotes: 30,       // máximo de jogadores desenhados (igual à capacidade de um mundo em supabase/02-online.sql)
   retryMaxMs: 30000,
+  invitePollMs: 60000,  // plano B dos avisos de convite (o Realtime avisa na hora; isto só confere de vez em quando)
   // Se as políticas do canal privado (02-online.sql) não estiverem instaladas, usa um canal público para o mundo aparecer mesmo assim.
   // Mais seguro: coloque false depois de rodar o 02-online.sql com sucesso.
   allowPublicFallback: true,

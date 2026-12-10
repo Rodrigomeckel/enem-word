@@ -5,6 +5,7 @@ import { register, start, navigate } from './router.js';
 import { store } from './store.js';
 import { sfx } from './services/sfx.js';
 import { toast } from './components/ui.js';
+import { initInviteNotifications } from './services/invites.js';
 
 const lazy = (path) => () => import(path);
 
@@ -41,6 +42,7 @@ async function main() {
     }
   });
 
+  initInviteNotifications({ navigate }); // avisa na hora quando alguém convida para um mundo
   await start();
   const boot = document.getElementById('boot');
   boot?.classList.add('done');
