@@ -721,13 +721,77 @@ body[data-view="simulado"] #view-app main{padding-bottom:110px}
 #view-app .bancoFb:not(:empty){margin-top:10px}
 #view-app .filters{grid-template-columns:repeat(3,minmax(0,1fr))}
 #view-app #filterYear{display:block}
-@media(max-width:619px){#view-app .filters{grid-template-columns:1fr 1fr}#view-app #filterLang{grid-column:1/-1}}
+@media(max-width:619px){#view-app .filters{grid-template-columns:1fr 1fr}#view-app #filterSubject{grid-column:1/-1}}
 #view-app .enem-date b{display:block;font-size:24px;letter-spacing:-.02em}
 #view-app .enem-date span.muted{display:block}
 #view-app .plan-item em{display:block;font-style:normal;font-size:12px;color:var(--tx2)}
 #view-app #planoResult .hoje{outline:2px solid var(--blue)}
 #view-app .link{text-decoration:underline;color:var(--bluetx)}
 #view-app #planoResult .comp-top{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:700;margin-bottom:8px}
+#view-app #filterSubject{display:block}
+
+/* ============ Interruptor de tema (claro/escuro) ============ */
+button.tsw,#view-app button.tsw{--luz:#ffae00;--fio:#fff0a0;position:relative;flex:none;width:88px;height:46px;min-height:0;padding:0;border:0;border-radius:16px;cursor:pointer;overflow:visible;
+  background:#e3e2df;-webkit-tap-highlight-color:transparent;
+  box-shadow:inset 0 2px 6px rgba(60,55,40,.22),inset 0 -1px 1px #fff,0 0 0 1px rgba(60,55,40,.07),0 8px 18px rgba(60,55,40,.18);
+  transition:box-shadow .45s;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+button.tsw .tsw-knob{position:absolute;top:3px;left:3px;width:40px;height:40px;border-radius:13px;
+  background:linear-gradient(180deg,#fdfcfa,#eae9e5);
+  box-shadow:inset 0 1px 1px #fff,inset 0 -1px 2px rgba(80,70,40,.12),0 5px 10px rgba(60,55,40,.28);
+  transition:box-shadow .45s}
+button.tsw canvas{position:absolute;inset:0;width:40px;height:40px;z-index:1}
+button.tsw .tsw-arco{position:absolute;left:-3px;top:-3px;width:46px;height:46px;overflow:visible;fill:none;stroke-linecap:round;pointer-events:none}
+button.tsw .tsw-arco rect{stroke-dasharray:34 66;stroke-dashoffset:var(--giro,5);animation:tswRespira 3.6s ease-in-out infinite alternate}
+button.tsw .halo{filter:blur(7px);opacity:.75}
+button.tsw .halo rect{stroke:var(--luz);stroke-width:9}
+button.tsw .brilho{filter:blur(2px)}
+button.tsw .brilho rect{stroke:var(--luz);stroke-width:3.5}
+button.tsw .fio rect{stroke:var(--fio);stroke-width:1.2}
+@keyframes tswRespira{from{stroke-dasharray:30 70}to{stroke-dasharray:38 62}}
+html.dark button.tsw,html.dark #view-app button.tsw{--luz:#6f7dff;--fio:#eef0ff;background:#050507;
+  box-shadow:inset 0 3px 8px #000,inset 0 -1px 1px rgba(255,255,255,.09),0 0 0 1px rgba(255,255,255,.05),0 8px 20px rgba(0,0,0,.5)}
+html.dark button.tsw .tsw-knob{background:linear-gradient(180deg,#3b3b44,#18181e);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.28),inset 0 -2px 4px rgba(110,125,255,.28),0 5px 12px rgba(0,0,0,.65)}
+button.tsw:active .tsw-knob{filter:brightness(1.06)}
+button.tsw:focus-visible{outline:3px solid #4a67f5;outline-offset:4px}
+@media(prefers-reduced-motion:reduce){button.tsw .tsw-arco rect{animation:none}}
+button.tsw{cursor:grab}
+button.tsw.segurando{cursor:grabbing}
+button.tsw:active{transform:none}
+.tema-veu{position:fixed;inset:0;z-index:2147483000;pointer-events:none;opacity:0}
+/* celular: logo em destaque, interruptor menor */
+@media(max-width:520px){
+  #view-landing .nav-wrap{padding-left:8px;padding-right:8px}
+  #view-landing .nav-pill{width:100%;padding:.45rem .5rem .45rem .8rem;gap:0}
+  #view-landing .nav-pill .brand{margin-right:auto}
+  #view-landing .nav-pill .logo{gap:.4rem}
+  #view-landing .nav-pill .logo>svg{height:2.35rem}
+  #view-landing .nav-pill .lw-t{font-size:1.12rem}
+  #view-landing .nav-pill .lw-u,#view-landing .nav-pill .lw-s{display:none}
+  #view-landing .nav-pill .pill-btn{white-space:nowrap;margin-left:8px!important;padding:.6rem .85rem}
+  #view-landing .nav-pill .cta-x{display:none}
+  button.tsw,#view-app button.tsw{zoom:.68}
+}
+@media(max-width:350px){#view-landing .nav-pill .lw{display:none}}
+/* ============ Botão Voltar ============ */
+#view-app button.back{gap:9px;margin-left:-4px;height:40px;min-height:40px;padding:0 15px 0 4px;border-radius:14px;border:1px solid rgba(40,60,140,.10);
+  background:linear-gradient(180deg,#fff,#f0f2f9);color:#17224a;font-size:14.5px;font-weight:700;letter-spacing:-.005em;
+  box-shadow:inset 0 1px 0 #fff,0 4px 12px -4px rgba(30,45,110,.28);cursor:pointer;-webkit-tap-highlight-color:transparent;
+  transition:transform .16s,box-shadow .25s,border-color .25s}
+#view-app button.back[hidden]{display:none}
+#view-app .back .back-ic{display:grid;place-items:center;width:32px;height:32px;border-radius:11px;overflow:hidden;
+  background:linear-gradient(145deg,#6b86ff,#3447d6);box-shadow:inset 0 1px 1px rgba(255,255,255,.45),0 0 12px -2px rgba(82,108,255,.75)}
+#view-app .back .back-ic svg{width:19px;height:19px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s cubic-bezier(.34,1.6,.5,1)}
+html.dark #view-app button.back{background:linear-gradient(180deg,#262f55,#161d39);border-color:rgba(130,150,255,.22);color:#eef1ff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 6px 14px -6px rgba(0,0,0,.7)}
+@media(hover:hover){
+  #view-app button.back:hover{border-color:rgba(95,120,255,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 16px -3px rgba(92,118,255,.55)}
+  #view-app button.back:hover svg{transform:translateX(-3px)}
+}
+#view-app button.back:active{transform:scale(.94)}
+#view-app button.back:active svg{animation:voltaSeta .35s ease}
+#view-app button.back:focus-visible{outline:3px solid #4a67f5;outline-offset:3px}
+@keyframes voltaSeta{45%{transform:translateX(-22px)}46%{transform:translateX(22px)}}
 </style>
 </head>
 <body class="bg-paper text-ink dark:bg-ink-900 dark:text-paper-200 font-body min-h-screen">
@@ -867,8 +931,8 @@ body[data-view="simulado"] #view-app main{padding-bottom:110px}
       <div class="nav-links">
         <a href="#como-funciona">Como funciona</a><a href="#plano">Plano</a><a href="#redacao">Redação</a><a href="#recursos">Recursos</a>
       </div>
-      <button onclick="toggleTheme()" id="themeBtnLanding" class="icon-btn theme-ic" style="margin-left:.4rem" aria-label="Alternar tema claro e escuro" title="Alternar tema"></button>
-      <button onclick="enterApp('dashboard')" class="pill-btn sm" style="margin-left:.4rem">Abrir ENEM Master</button>
+      <button type="button" id="themeBtnLanding" class="tsw" role="switch" aria-checked="false" aria-label="Tema escuro" title="Mudar tema"><span class="tsw-knob"><canvas aria-hidden="true"></canvas><svg class="tsw-arco halo" viewBox="0 0 46 46" aria-hidden="true"><rect x="1" y="1" width="44" height="44" rx="15" pathLength="100"/></svg><svg class="tsw-arco brilho" viewBox="0 0 46 46" aria-hidden="true"><rect x="1" y="1" width="44" height="44" rx="15" pathLength="100"/></svg><svg class="tsw-arco fio" viewBox="0 0 46 46" aria-hidden="true"><rect x="1" y="1" width="44" height="44" rx="15" pathLength="100"/></svg></span></button>
+      <button onclick="enterApp('dashboard')" class="pill-btn sm" style="margin-left:.4rem">Abrir<span class="cta-x">&nbsp;ENEM Master</span></button>
     </nav>
   </div>
 
@@ -1017,13 +1081,12 @@ body[data-view="simulado"] #view-app main{padding-bottom:110px}
   </aside>
   <div class="col">
     <header class="app-top">
-      <button class="back" id="backBtn" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span id="backLbl"></span></button>
+      <button type="button" class="back" id="backBtn" aria-label="Voltar" hidden><span class="back-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H6M11 6.5L5.5 12l5.5 5.5"/></svg></span><span id="backLbl"></span></button>
       <span class="pill streak" title="Dias seguidos"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .3 1.6 1.2 2.4 2 2.5C11 9 11 6 12 3z"/></svg><span id="streakCount">0</span></span>
       <span class="pill" title="Nível e XP"><span class="lv">Nv</span><span id="levelBadge">1</span><span class="track"><div id="xpBar" class="fill-bar" style="width:0;background:var(--blue)"></div></span><span id="xpLabel" hidden>0</span></span>
       <span class="sp"></span>
       <button onclick="openCmd()" class="icon-btn" aria-label="Buscar" title="Buscar (Ctrl K)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button>
-      <button onclick="toggleTheme()" class="icon-btn theme-ic" id="themeBtnApp" title="Alternar tema" aria-label="Alternar tema claro e escuro"></button>
-      <div class="relative"><button onclick="toggleNotifs(event)" class="icon-btn" title="Notificações" aria-label="Notificações"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></button><span id="notifDot" class="notif-dot" style="display:none">0</span><div id="notifPanel" class="notif-panel hidden"></div></div>
+      <button type="button" id="themeBtnApp" class="tsw" role="switch" aria-checked="false" aria-label="Tema escuro" title="Mudar tema"><span class="tsw-knob"><canvas aria-hidden="true"></canvas><svg class="tsw-arco halo" viewBox="0 0 46 46" aria-hidden="true"><rect x="1" y="1" width="44" height="44" rx="15" pathLength="100"/></svg><svg class="tsw-arco brilho" viewBox="0 0 46 46" aria-hidden="true"><rect x="1" y="1" width="44" height="44" rx="15" pathLength="100"/></svg><svg class="tsw-arco fio" viewBox="0 0 46 46" aria-hidden="true"><rect x="1" y="1" width="44" height="44" rx="15" pathLength="100"/></svg></span></button>
       <div class="me-av" title="Perfil" onclick="enterApp('perfil')">JV</div>
     </header>
     <div id="mobileNav" hidden></div>
@@ -1178,10 +1241,10 @@ body[data-view="simulado"] #view-app main{padding-bottom:110px}
       <div class="filters">
         <select id="filterYear" onchange="renderBanco()" aria-label="Ano da prova"></select>
         <select id="filterArea" onchange="renderBanco()" aria-label="Área"></select>
-        <select id="filterLang" onchange="renderBanco()" aria-label="Língua estrangeira"><option value="ingles">Inglês</option><option value="espanhol">Espanhol</option></select>
+        <select id="filterSubject" onchange="renderBanco()" aria-label="Matéria"></select>
       </div>
       <input id="filterText" type="text" placeholder="Buscar nas questões carregadas" oninput="renderBanco()">
-      <span hidden><select id="filterSubject"><option value=""></option></select><select id="filterDiff"><option value=""></option></select></span>
+      <span hidden><select id="filterDiff"><option value=""></option></select></span>
       <div class="flex items-center gap-3 flex-wrap" style="margin:12px 0">
         <label class="flex items-center gap-2 text-sm"><input id="filterFav" type="checkbox" class="check" onchange="renderBanco()"> Só favoritas</label>
         <span id="bancoCount" class="text-sm" style="color:var(--tx2)"></span>
@@ -1284,7 +1347,6 @@ body[data-view="simulado"] #view-app main{padding-bottom:110px}
         <div class="paper-card" style="padding:2px 18px">
           <label class="pref-row" style="border:0"><span><b>Tema escuro</b><small>Mais confortável à noite</small></span><input type="checkbox" id="prefDark" onchange="toggleTheme()" class="switch"></label>
           <label class="pref-row"><span><b>Sons de interface</b><small>Ao acertar e ganhar XP</small></span><input type="checkbox" id="prefSound" checked class="switch"></label>
-          <label class="pref-row"><span><b>Notificações de estudo</b><small>Lembretes para manter a sequência</small></span><input type="checkbox" id="prefNotif" checked class="switch"></label>
         </div>
         <h2 class="gh">Conta e dados</h2>
         <div class="group">
@@ -1423,7 +1485,7 @@ function toggleMobileNav(){ document.getElementById('mobileNav').classList.toggl
    ============================================================ */
 function paintThemeIcon(){
   const d = document.documentElement.classList.contains('dark');
-  ['themeBtnLanding','themeBtnApp'].forEach(id => { const b = document.getElementById(id); if(b) b.innerHTML = d ? `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>` : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>`; });
+  document.querySelectorAll('.tsw').forEach(b => b.setAttribute('aria-checked', d));
 }
 function toggleTheme(){
   const html = document.documentElement;
@@ -3461,16 +3523,47 @@ const fig = u => `<img class="q-img" src="${esc(u)}" alt="Figura da questão" lo
 const rico = t => esc(t).replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');
 const porId = new Map(QUESTIONS.map(q => [q.id,q]));
 
-function registrar(q){ if(!porId.has(q.id)){ porId.set(q.id,q); QUESTIONS.push(q); } return porId.get(q.id); }
-/* converte para o formato do app; o texto vem de fora, então é sempre escapado */
-function converter(n){
-  const [, , numero, lang] = n.id.split('-');
+/* Matéria de cada questão (2009–2023), uma letra por posição na prova. A API não informa matéria
+   e marca algumas questões na área errada, por isso a tabela manda. */
+const MAT = {"2009":"QBBBFBBGBBBQBYQBYYYYBBQYBQYBQYYYBBYQYYYQBBQQYHHHHHHHHSGSSFHHHHHHHHHGLHGGGHGGGGSGGGGHGGGGGGRPPRRPPLLP-RPPPPPPPPPLPPRLLRPLPPLLPPPLPPPPPPLMMMMOMTMMTAOMOMMMOOMMOMAMTMMOTOMTOMTMOOAMOMOA","2010":"GGGGGGGGGGGHGGGHGGHHSHHHHHHHSHHHHHHHGGSHHHHFHBYYBYBYBYQYQYYQBYQBQBQYQYBQQQBBQQQQYQQYQBBYYQIIIIIPPPPPPPPPPRPPPPPPPPPPPLPPPPRPPPPPPPPPRLPMMOOMMATMMOTMAOOAOMAMOMAOOMOOAMTOMTMMTTTMMOAM","2011":"HFHGGGGGGGGGGGGGHGHHSHGGHHGGHHHSHHHHGHHHHSHGGYBQBQQBBQQYBQQYBQQBBYYBBYQQYYQBYYBQQBQYYYBBBQPPPRPPPPLPPPPRPPPPPPPRLRPLLPPPPPPPPPPPPPPPPPPMAMMOMTMOMMOMMOOAMMOAMMAMMMTMOMOTMTTMMTMMMAAA","2012":"HFGHSHSGSHHHHGHHHHHGHHSGFGGFGFFGGGHGGGGHHGSHGQYBQYBBQYYBBQQYYBQYBQYYQQQYYYBQYYQBBQYYBQBYQQIIIIIPPPPPPPPPPPPPPPPPLRPLPLPPRPPPPLPPPPRPPPLMOMTMOMATMTMMOTMOOMMAAOMOMMMMOAMAAAAMMMMTTTTO","2013":"GGGFHHGHGFHHHGHSGHGHGHHFGHFGHGSHHGHFGSGHFGGHSYQYYBQYBQBYYQQBYBBQYYQQQBBQQQYYQBYBQYYBYQYBYYIIIIIPPPLPPPPPPPPPPPRPPPPLRPPPPLPLPPRPPPPPPPPMTMMMOMMMMTMMATOAAAMOOMMMMTMOTAOMTMAAMMOOTOOO","2014":"HHGFSHGSGGHFGFHHSHHGHHHFFGGHFSHHSGGGGGHHHHHHHYBQBYQQBQYQYQQBBQBYQYYYBQQYBBBYQBBQBYBYBQYQBQIIIIIPPPLPPRPPPPPLLLPPLPPPPPLLPRRLLLPLPPPPPPPMMTMMTOAOAMOAMMOMMTTOMTMOTMTTMMOMMOAMOOAMMMMM","2015":"GGGGHHHGHHHGFHGFHHHHGHHHSFGHGGGGGFHHHHSGHSFSGYQBYYQQYBQBYQQQBQYYYBQYQYQBQBYQQQYQQYBQBYBQBQIIIIPPRPLPLPPPPPLRPRPRPPPPPPLPLPPPPLPPPPPPPPPMOMMMOTTO-OTMTAMAOAOAMMMMOOMTOMOTMTMOMTOAMMTA","2016":"FHGGHFSHGHSGHHSSGGGFHSFSHHHFGGHFHGHGFGGGGSSGGQYQYQQQBYYBYQYQBBYQBYQQBBBQBYBQQQBQQYBYQYBYYBIIPIIPPRPPPPPPPPLPPPPLPRPLPPLPLPPPPRPPPPPRLRPMMOMTMMOMMMTMAOMTMMOMMMMAOMMMMMOTMMMMAMOMMOMA","2017":"IIIIIPPPPPPPLPPPPLPPPPPPRPPPPLPPPPPLRPLPPPRLRHHFHHHGGGGGGHGHGGSHFFHGGHGGGHGHGGHHHHHFFGGFSSQBYBQBQBYBYQYYYQYYBYBYQQQBBQQYYQBQQQYYYQYQYQBAAMMOMMTMTMMOTOMOOMTOOOTTOOMMTAOOMMOMMMTMMTTM","2018":"IIIIIPPPPLPPPPPLPPPPPPPPPPPPRLPRPPPPPPPPPPPPPHHHFSFFGHHGHHHSH-GHGFGHHGHGGHHHGHFGGGFHGGHGFHQQQBQQYBQBBQYYQBBYQBBYBQYQBQBYQYQQYQBYYQYQBYQMAOOOMOMMTMTAMTOOOTOTMMOMMMMMTMTMMAOTOOMTMMOO","2019":"IIII-PPPPPPPLLPLPPPPLLPPRPPLPPRPLPPRPPLLLPPLPGGFGFFHGHHGGFGHGSHFFSFGGSGHHFFFSFHHHHGHHHSGGGQYBYQBB-B-BYQQQYBQYBYQYBQQYQYQYQBQBYB-QBYYBYYOAMAMMOMAMMOMMMMMMAATOMMTTMMMMOMAMMTMMMOMMMMT","2020":"IIIIIPPPPPLRPRPPPPPPRPPPRPPRPPPPPPPPPPPPPPPPPGGHGGGHGHFGHHGFHHHGGHGHHHGFHFGHFHHGHGHGHHHGFGQQYQBQQYYQBQQBYYYQYQYQYYBYQBQQBBQQBQBYBYQQYQBOMOMMMTM-OMMTAAOAMAOMTTMMOMTMMAM-MMOOOOAOOM-T","2021":"IIIIIPPPPPPPPRRPPPPPPPRPLPPPPPPPPPPPPLPPLPPPRHHGHGGHGSSHSGGHGGGSFHHSGGGGHHHHHHGHHFSSHFFHHHQYBYQBQBYYQYQQYQYYYQQBQYYQBBBYBYBQYYBYBQBBQQQAOAMMATMTMTMTMMTAMMMAMMMMAAMMMOOOOOOMMMOMMMTM","2022":"IIIIIPPPPPPPPPPPPPPPLPLPPPPPLLLPPPPPPPRLPPPRRGFHGHGGHHGSHHGGSHHGSHHHGSHGHGSGHGSFHGHFHFGFHSQBYQYYQBBYQBYBYQQQQBYYQBYYQBYQBBYQBQBYQYQBBYYATMMMTTOMMMMATMMMOMTOAMAOOMMMMMMOOMTOTOMOMMMO","2023":"IIIIIPPPPPPLLPPPPPLPPPPPPPPPLPPRP-PRRRPPPPLPPGHGGHHSGFSSFGHSGGHGSHGGHHGGHHSGHGFHHHGHGHHGGFBQQQBQQBBYBQBQBBBYYQYYYYBQYQQYQYQYBQQYQYYYQBYOTTMTTMMOMMMOMAMMMOOMTMMTMAMMOMMTATMOM-MAMAMM"};
+const NOMES = {P:'Português',L:'Literatura',R:'Artes',I:'Inglês',E:'Espanhol',H:'História',G:'Geografia',F:'Filosofia',S:'Sociologia',Y:'Física',Q:'Química',B:'Biologia',A:'Álgebra',M:'Matemática básica',O:'Geometria',T:'Estatística'};
+const GRUPOS = {Linguagens:'PLRIE','Ciências Humanas':'HGFS','Ciências da Natureza':'YQB','Matemática':'AMOT'};
+const ANOS = Object.keys(MAT).map(Number).sort((a,b) => b-a);
+Object.entries(GRUPOS).forEach(([a,g]) => SUBJECTS_BY_AREA[a] = [...g].map(c => NOMES[c]));
+const areaDaLetra = c => Object.keys(GRUPOS).find(a => GRUPOS[a].includes(c));
+function classificar(ano, numero, espanhol){
+  const c = espanhol ? 'E' : (MAT[ano]||'')[numero-1];
+  return NOMES[c] ? {area:areaDaLetra(c), materia:NOMES[c]} : null;
+}
+
+function registrar(q){
+  if(!porId.has(q.id)){
+    const c = q.official && classificar(q.year, q.id%500, q.id%1000>500);
+    if(c){ q.area = c.area; q.subject = q.topic = c.materia; }
+    porId.set(q.id,q); QUESTIONS.push(q);
+  }
+  return porId.get(q.id);
+}
+/* o texto vem de fora: sempre escapado; as figuras ficam onde estão no enunciado original */
+function enunciado(raw){
+  const vistas = new Set();
+  const parte = t => String(t||'').replace(/\r/g,'').split(/(!\[[^\]]*\]\([^)\s]+\))/).map(p => {
+    const m = /^!\[[^\]]*\]\(([^)\s]+)\)$/.exec(p);
+    if(!m) return rico(p.replace(/\n{3,}/g,'\n\n').trim());
+    if(!/^https:\/\//.test(m[1])) return '';
+    vistas.add(m[1]); return fig(m[1]);
+  }).join('');
+  const html = [raw.context, raw.alternativesIntroduction].map(parte).filter(Boolean).join('<br><br>');
+  return html + (raw.files||[]).filter(u => typeof u==='string' && /^https:\/\//.test(u) && !vistas.has(u)).map(fig).join('');
+}
+function converter(n, raw){
+  const numero = Number(raw.index), espanhol = String(raw.language||'')==='espanhol';
+  const c = classificar(n.ano, numero, espanhol) || {area:AREA_APP[n.area], materia:AREA_APP[n.area]};
   const m = n.alternativas.map(a => /^!\[\]\((https:\/\/[^)\s]+)\)$/.exec(a));
-  const area = AREA_APP[n.area];
   return registrar({
-    id: n.ano*1000 + Number(numero) + (lang==='espanhol' ? 500 : 0),
-    official:true, numero:Number(numero), area, subject:area, topic:area, difficulty:'média', year:n.ano,
-    statement: rico(n.enunciado) + n.imagens.map(fig).join(''),
+    id: n.ano*1000 + numero + (espanhol ? 500 : 0),
+    official:true, numero, area:c.area, subject:c.materia, topic:c.materia, difficulty:'média', year:n.ano,
+    statement: enunciado(raw),
     options: n.alternativas.map((a,i) => m[i] ? fig(m[i][1]) : rico(a)),
     correct: 'ABCDE'.indexOf(n.resposta), plain:n.enunciado,
     explanation:`Gabarito oficial: ENEM ${n.ano}, questão ${numero}.`, tip:'Releia o enunciado e compare sua alternativa com o gabarito.'
@@ -3487,30 +3580,70 @@ hook('dominar', function(o,id){ o(id); guardar(); });
 hook('flashNext', function(o,k){ o(k); guardar(); });
 addEventListener('beforeunload', guardar);
 
-async function sortear(areas, qtd){
-  const lista = areas.length ? areas : AREAS, achadas = new Map();
-  for(let i=0;i<lista.length;i++){
-    const parte = Math.ceil((qtd-achadas.size)/(lista.length-i)); if(parte<=0) break;
-    const r = await api.randomQuestions({count:parte, area:AREA_API[lista[i]], maxRequests:4});
-    shuffle(r).slice(0,parte).forEach(n => { const q = converter(n); achadas.set(q.id,q); });
+/* ---------- Busca na API ---------- */
+const espera = ms => new Promise(r => setTimeout(r,ms));
+const paginas = new Map();
+/* pedaços de até 45 posições de uma prova que contêm o que foi pedido */
+function blocos(ano, area, materia){
+  const alvo = materia==='Espanhol' ? 'I' : Object.keys(NOMES).find(c => NOMES[c]===materia);
+  const idx = [...MAT[ano]].map((c,i) => (alvo ? c===alvo : !area || (c!=='-' && GRUPOS[area].includes(c))) ? i+1 : 0).filter(Boolean);
+  const out = [];
+  idx.forEach(i => { const b = out[out.length-1]; if(b && i<=b.ini+44) b.idx.add(i); else out.push({ano, ini:i, idx:new Set([i]), area, materia}); });
+  return out;
+}
+async function baixar(ano, offset, lingua){
+  const chave = [ano,offset,lingua].join('|');
+  if(paginas.has(chave)) return paginas.get(chave);
+  for(let t=0;;t++){
+    try{
+      const r = await api.page(ano, {offset, limit:45, language:lingua});
+      paginas.set(chave, r.questions); return r.questions;
+    }catch(e){ if(t>=2 || !/429/.test(e.message)) throw e; await espera(4000); } /* limite: 10 pedidos a cada 10 s */
   }
+}
+async function questoesDo(b){
+  const lingua = b.ano<2010 ? undefined : b.materia==='Espanhol' ? 'espanhol' : 'ingles'; /* 2009 não teve língua estrangeira */
+  const brutas = await baixar(b.ano, Math.max(0,b.ini-1), lingua);
+  return brutas.filter(raw => b.idx.has(Number(raw.index))).map(raw => {
+    const n = ENEM.normalizeQuestion(raw,{year:b.ano});
+    return n && converter(n,raw);
+  }).filter(q => q && (!b.materia || q.subject===b.materia) && (!b.area || q.area===b.area));
+}
+/* mistura vários anos e evita repetir o que já caiu */
+async function sortear(areas, qtd, materia){
+  const lista = materia ? [areaDe(materia)] : shuffle(areas.length ? areas : AREAS);
+  const anos = shuffle(ANOS.filter(a => materia!=='Espanhol' || a>=2010));
+  const pedido = (ano,i) => { const bs = blocos(ano, lista[i%lista.length], materia); return bs.length ? questoesDo(shuffle(bs)[0]) : Promise.resolve([]); };
+  const n = Math.max(lista.length, Math.min(6, qtd));
+  const levas = await Promise.allSettled(anos.slice(0,n).map(pedido));
+  if(levas.every(l => l.status==='rejected')) throw levas[0].reason;
+  const usadas = new Set(state.recentes||[]), achadas = new Map();
+  const novas = qs => { const s = shuffle(qs); return [...s.filter(q => !usadas.has(q.id) && !state.seenQ[q.id]), ...s.filter(q => usadas.has(q.id) || state.seenQ[q.id])]; };
+  const pegar = (qs,k) => novas(qs).filter(q => !achadas.has(q.id)).slice(0,k).forEach(q => achadas.set(q.id,q));
+  const ok = levas.map(l => l.value||[]);
+  ok.forEach((qs,i) => pegar(qs, Math.ceil((qtd-achadas.size)/(ok.length-i))));
+  ok.forEach(qs => pegar(qs, qtd-achadas.size));
+  for(let i=n; achadas.size<qtd && i<Math.min(anos.length,n+3); i++){ try{ pegar(await pedido(anos[i],i), qtd-achadas.size); }catch(e){ break; } }
   if(!achadas.size) throw new Error('A API não devolveu questões.');
-  return shuffle([...achadas.values()]).slice(0,qtd);
+  const final = shuffle([...achadas.values()]).slice(0,qtd);
+  state.recentes = [...final.map(q => q.id), ...usadas].slice(0,300);
+  return final;
 }
 
 /* ---------- Simulado e relâmpago com questões oficiais ---------- */
 let buscando = false;
 const comecar = window.startSimulado;
 const iniciar = (qs,modo) => { naTela = ''; comecar(qs,modo); };
-async function simuladoOficial(areas, qtd, real){
+async function simuladoOficial(areas, qtd, real, materia){
   if(buscando) return; buscando = true;
   const tela = document.body.dataset.view;
   showToast('Buscando questões oficiais do ENEM…','info');
   let qs, treino = false;
-  try{ qs = await sortear(areas, qtd); }
+  try{ qs = await sortear(areas, qtd, materia); }
   catch(e){
     treino = true;
-    qs = shuffle(TREINO.filter(q => !areas.length || areas.includes(q.area))).slice(0,qtd);
+    qs = shuffle(TREINO.filter(q => materia ? q.subject===materia : !areas.length || areas.includes(q.area))).slice(0,qtd);
+    if(!qs.length){ buscando = false; showToast('Não foi possível buscar as questões agora. Tente de novo.','warn'); return; }
   }
   buscando = false;
   if(document.body.dataset.view!==tela || (sim && sim.active)) return; /* a pessoa saiu da tela */
@@ -3542,7 +3675,7 @@ hook('renderQuestion', function(o){
   if(chave!==naTela){ naTela = chave; requestAnimationFrame(() => scrollTo({top:0, behavior:'instant'})); }
   const q = sim.questions[sim.index];
   if(q.official){
-    $('#qMeta').textContent = `ENEM ${q.year} · questão ${q.numero} · ${q.area}`;
+    $('#qMeta').textContent = `ENEM ${q.year} · questão ${q.numero} · ${q.subject}`;
     if(!sim.hl[sim.index]) $('#qStatement').innerHTML = q.statement;
   }
 });
@@ -3550,65 +3683,51 @@ window.dailyQ = function(){ let h = 0; for(const c of new Date().toDateString())
 hook('cmdItems', function(o,q){ return o(q).map(i => ({...i, t:String(i.t).replace(/<[^>]*>?/g,' ')})); });
 
 /* ---------- Banco de questões oficiais ---------- */
-const selAno = $('#filterYear'), selArea = $('#filterArea'), selLang = $('#filterLang');
+const selAno = $('#filterYear'), selArea = $('#filterArea'), selMat = $('#filterSubject');
 selArea.innerHTML = '<option value="">Todas as áreas</option>' + AREAS.map(a => `<option>${a}</option>`).join('');
-selAno.innerHTML = '';
-let banco = {chave:'', itens:[], pos:0, vistos:0, total:0, fim:false}, carregando = false, erro = '', versao = 0;
-const espera = ms => new Promise(r => setTimeout(r,ms));
-
-async function carregarAnos(){
-  if(selAno.options.length) return;
-  const provas = await api.listExams();
-  if(!selAno.options.length) selAno.innerHTML = provas.map(p => `<option value="${p.year}">ENEM ${p.year}</option>`).join('');
+selAno.innerHTML = '<option value="">Todos os anos</option>' + ANOS.map(a => `<option value="${a}">ENEM ${a}</option>`).join('');
+/* as matérias da lista acompanham a área escolhida */
+let areaDaLista = null;
+function listarMaterias(){
+  if(areaDaLista===selArea.value) return;
+  areaDaLista = selArea.value;
+  const op = a => SUBJECTS_BY_AREA[a].map(m => `<option value="${m}">${m}</option>`).join('');
+  selMat.innerHTML = '<option value="">Todas as matérias</option>' + (selArea.value ? op(selArea.value) : AREAS.map(a => `<optgroup label="${a}">${op(a)}</optgroup>`).join(''));
 }
+let banco = {chave:null, itens:[], fila:[], pos:0}, carregando = false, erro = '', versao = 0;
+const chaveAtual = () => [selAno.value, selArea.value, selMat.value].join('|');
+
 async function carregarMais(){
-  if(carregando || banco.fim) return;
+  if(carregando || banco.pos>=banco.fila.length) return;
   carregando = true; erro = ''; const v = versao; pintarBanco();
   try{
-    await carregarAnos();
-    const ano = +selAno.value, area = selArea.value, lang = selLang.value;
-    if(!banco.total){
-      banco.total = (await api.page(ano,{limit:1, language:lang})).total || 180;
-      /* a partir de 2017 a ordem das áreas é fixa: começa perto da área pedida */
-      banco.pos = area && ano>=2017 ? {'Linguagens':0,'Ciências Humanas':45,'Ciências da Natureza':90,'Matemática':135}[area] : 0;
-    }
-    let novas = 0;
-    while(novas<10 && banco.vistos<banco.total && v===versao){
-      const limite = Math.min(20, banco.total-banco.pos, banco.total-banco.vistos);
-      const {questions} = await api.page(ano,{offset:banco.pos, limit:limite, language:lang});
+    let novas = 0, pedidos = 0;
+    while(novas<8 && pedidos<3 && banco.pos<banco.fila.length){
+      const qs = await questoesDo(banco.fila[banco.pos]);
       if(v!==versao) break;
-      banco.vistos += limite; banco.pos = (banco.pos+limite) % banco.total;
-      questions.forEach(raw => {
-        const n = ENEM.normalizeQuestion(raw,{year:ano});
-        if(n && (!area || AREA_APP[n.area]===area)){ const q = converter(n); if(!banco.itens.includes(q)){ banco.itens.push(q); novas++; } }
-      });
-      /* área já apareceu e acabou: não precisa varrer o resto da prova */
-      if(area && banco.itens.length>=40 && !novas) break;
-      if(novas<10) await espera(350);
+      banco.pos++; pedidos++;
+      qs.sort((a,b) => a.numero-b.numero).forEach(q => { if(!banco.itens.includes(q)){ banco.itens.push(q); novas++; } });
     }
-    if(v===versao) banco.fim = banco.vistos>=banco.total || (area && banco.itens.length>=45);
   }catch(e){ if(v===versao) erro = /429/.test(e.message) ? 'Muitos pedidos seguidos à API. Espere alguns segundos.' : 'Não foi possível falar com a API do ENEM. Confira sua internet.'; }
   carregando = false;
   if(v!==versao) return carregarMais();
   pintarBanco();
 }
 window.renderBanco = function(){
-  const chave = [selAno.value, selArea.value, selLang.value].join('|');
-  if($('#filterFav').checked){ pintarBanco(); return; }
-  if(!selAno.value || chave!==banco.chave){
-    banco = {chave, itens:[], pos:0, vistos:0, total:0, fim:false}; versao++; erro = '';
-    if(!carregando) carregarMais().then(() => { banco.chave = [selAno.value, selArea.value, selLang.value].join('|'); });
-    else pintarBanco();
-    return;
-  }
-  pintarBanco();
+  listarMaterias();
+  if($('#filterFav').checked || chaveAtual()===banco.chave){ pintarBanco(); return; }
+  const ano = +selAno.value, area = selMat.value ? areaDe(selMat.value) : selArea.value;
+  const anos = (ano ? [ano] : ANOS).filter(a => selMat.value!=='Espanhol' || a>=2010);
+  banco = {chave:chaveAtual(), itens:[], fila:anos.flatMap(a => blocos(a, area, selMat.value)), pos:0}; versao++; erro = '';
+  if(carregando) pintarBanco(); else carregarMais().then(() => pintarBanco());
+  if(!banco.fila.length) pintarBanco();
 };
-window.clearBancoFilters = () => { selArea.value = ''; $('#filterText').value = ''; $('#filterFav').checked = false; renderBanco(); };
+window.clearBancoFilters = () => { selArea.value = ''; $('#filterText').value = ''; $('#filterFav').checked = false; areaDaLista = null; listarMaterias(); renderBanco(); };
 
 function cartao(q){
   const card = document.createElement('div'); card.className = 'paper-card pad';
   const visto = state.seenQ[q.id], fav = state.fav.includes(q.id);
-  card.innerHTML = `<div class="q-top"><span class="es-tag">ENEM ${q.year} · Q${q.numero||''}</span><span class="es-tag">${q.area}</span>${visto?`<span class="es-tag">${visto===1?'✔ acertou':'✘ errou'}</span>`:''}<button class="fav ${fav?'on':''}" aria-label="Favoritar">${fav?'★':'☆'}</button></div>
+  card.innerHTML = `<div class="q-top"><span class="es-tag">ENEM ${q.year} · Q${q.numero||''}</span><span class="es-tag">${q.subject}</span>${visto?`<span class="es-tag">${visto===1?'✔ acertou':'✘ errou'}</span>`:''}<button class="fav ${fav?'on':''}" aria-label="Favoritar">${fav?'★':'☆'}</button></div>
     <div class="q-text q-body">${q.statement}</div><div class="bancoOpts space-y-2"></div><button class="b sm bancoOpen">Responder</button><div class="bancoFb muted"></div>`;
   card.querySelector('.fav').onclick = function(){ toggleFav(q.id,this); };
   const ow = card.querySelector('.bancoOpts'), btn = card.querySelector('.bancoOpen');
@@ -3631,9 +3750,9 @@ function cartao(q){
   return card;
 }
 function pintarBanco(){
-  const so = $('#filterFav').checked, txt = norm($('#filterText').value.trim()), area = selArea.value;
-  const base = so ? QUESTIONS.filter(q => q.official && state.fav.includes(q.id) && (!area||q.area===area)) : banco.itens;
-  bancoFiltered = base.filter(q => !txt || norm((q.plain||'')+' '+q.options.join(' ')).includes(txt)).sort((a,b) => a.numero-b.numero);
+  const so = $('#filterFav').checked, txt = norm($('#filterText').value.trim()), area = selArea.value, mat = selMat.value;
+  const base = so ? QUESTIONS.filter(q => q.official && state.fav.includes(q.id) && (!area||q.area===area) && (!mat||q.subject===mat)) : banco.itens;
+  bancoFiltered = base.filter(q => !txt || norm((q.plain||'')+' '+q.options.join(' ')).includes(txt));
   $('#bancoCount').textContent = `${bancoFiltered.length} ${bancoFiltered.length===1?'questão carregada':'questões carregadas'}`;
   $('#bancoPractice').disabled = !bancoFiltered.length;
   const lista = $('#bancoList');
@@ -3645,7 +3764,7 @@ function pintarBanco(){
   if(so){ if(!bancoFiltered.length) aviso('Nenhuma favorita ainda. Toque na estrela de uma questão.'); return; }
   if(carregando) aviso('Buscando questões oficiais…');
   else if(erro) aviso(`${erro}<br><button class="b sm" style="margin-top:10px" data-mais>Tentar de novo</button>`);
-  else if(!banco.fim) lista.insertAdjacentHTML('beforeend','<button class="b wide" data-mais>Carregar mais questões</button>');
+  else if(banco.pos<banco.fila.length) lista.insertAdjacentHTML('beforeend','<button class="b wide" data-mais>Carregar mais questões</button>');
   else if(!bancoFiltered.length) aviso('Nenhuma questão encontrada.');
 }
 $('#bancoList').addEventListener('click', e => { if(e.target.closest('[data-mais]')) carregarMais(); });
@@ -3657,7 +3776,7 @@ window.areaData = function(){
   return d.some(Boolean) ? d : [1,1,1,1];
 };
 const mat = ACHIEVEMENTS.find(a => a.id==='a4');
-if(mat) mat.cond = s => { let c=0,t=0; ['Matemática','Álgebra','Geometria','Estatística'].forEach(k => { const d = s.bySubject[k]; if(d){ c+=d.correct; t+=d.total; } }); return t>=5 && c/t>=.8; };
+if(mat) mat.cond = s => { let c=0,t=0; ['Matemática', ...SUBJECTS_BY_AREA['Matemática']].forEach(k => { const d = s.bySubject[k]; if(d){ c+=d.correct; t+=d.total; } }); return t>=5 && c/t>=.8; };
 
 /* ---------- Plano de estudos ---------- */
 const ENEM_2027 = '2027-11-07'; /* PREVISÃO (1º domingo de novembro). Troque quando sair o edital. */
@@ -3701,11 +3820,11 @@ window.renderPlan = function(){
       <p class="muted" style="margin-top:10px">${p.auto?'Escolhidas pelos seus erros: ':'Suas matérias: '}${p.hard.join(', ')}. <button class="link" onclick="apagarPlano()">Apagar plano</button></p></div>`
     + p.days.map((d,di) => `<div class="paper-card pad ${di===hoje?'hoje':''}"><div class="comp-top"><span>${d.dia}</span>${di===hoje?'<span class="es-tag">hoje</span>':''}</div>`
       + d.items.map((it,k) => `<label class="plan-item ${it.done?'done':''}"><input type="checkbox" ${it.done?'checked':''} onchange="planCheck(${di},${k},this.checked)"><span>${it.s}<em>${it.a}</em></span><small>${fmtMin(it.m)}</small></label>`).join('')
-      + [...new Set(d.items.map(i => areaDe(i.s)).filter(Boolean))].map(a => `<button class="b sm wide" style="margin-top:8px" onclick="praticarArea('${a}')">5 questões de ${a}</button>`).join('') + '</div>').join('');
+      + [...new Set(d.items.map(i => i.s).filter(areaDe))].map(m => `<button class="b sm wide" style="margin-top:8px" onclick="praticarMateria('${m}')">5 questões de ${m}</button>`).join('') + '</div>').join('');
 };
 hook('planCheck', function(o,...a){ o(...a); saveState(); });
 window.apagarPlano = () => { if(confirm('Apagar o plano atual?')){ state.plan = null; saveState(); renderPlan(); } };
-window.praticarArea = a => simuladoOficial([a], 5, false);
+window.praticarMateria = m => simuladoOficial([], 5, false, m);
 hook('renderPlanoSetup', function(o){
   const novo = !$('#planSubjects').children.length; o();
   if(novo && state.plan){ $$('.planChk').forEach(c => c.checked = !state.plan.auto && state.plan.hard.includes(c.value)); $('#planHours').value = state.plan.horas; $('#planHoursVal').textContent = state.plan.horas; }
@@ -3713,20 +3832,141 @@ hook('renderPlanoSetup', function(o){
 });
 hook('renderPerfil', function(o){ o(); $('#perfilDias').textContent = dias(); $('#perfilDiasLbl').textContent = 'dias até o ENEM 2027 (data prevista)'; });
 
-/* ---------- Preferência de lembretes ---------- */
-const pn = $('#prefNotif');
-pn.checked = state.notifOn!==false;
-pn.addEventListener('change', () => {
-  state.notifOn = pn.checked;
-  if(!pn.checked){ state.notifs = []; updateNotifDot(); }
-  saveState(); showToast(pn.checked?'Lembretes ligados.':'Lembretes desligados.','info');
-});
-if(state.notifOn===false){ state.notifs = []; updateNotifDot(); }
-hook('pushNotif', function(o,...a){ if(state.notifOn!==false) o(...a); });
-window.addEventListener('load', () => { if(state.notifOn===false){ state.notifs = []; updateNotifDot(); } });
-
-const hs = $('#heroStats'); if(hs) hs.textContent = 'Questões oficiais do ENEM, de 2009 em diante';
+const hs = $('#heroStats'); if(hs) hs.textContent = 'Questões oficiais do ENEM, de 2009 a 2023';
 updateSetupHint(); renderPlan();
+})();
+/* ============================================================
+   INTERRUPTOR DE TEMA: pontinhos que se transformam de lua em sol,
+   fio de luz que dá meia-volta e botão que estica ao deslizar.
+   Reage à classe "dark" do <html>, venha a troca de onde vier.
+   ============================================================ */
+(function(){
+const raiz = document.documentElement;
+const escuro = () => raiz.classList.contains('dark');
+
+/* desenhos numa grade 15×15: [x, y, opacidade] */
+const lua = [], sol = [];
+for(let y=0;y<15;y++) for(let x=0;x<15;x++){
+  if(Math.hypot(x-6.4,y-8)>5.9) continue;
+  if(Math.hypot(x-9.7,y-5.8)>4.8) lua.push([x,y,1]); else if((x+y)%2===0) lua.push([x,y,.26]);
+}
+[[12,0],[11,1],[12,1],[13,1],[12,2]].forEach(p => lua.push([...p,.75]));
+lua.push([9,0,.6], [14,4,.5]);
+for(let y=5;y<10;y++) for(let x=5;x<10;x++) sol.push([x,y,1]);
+[[7,0],[7,1],[7,2],[7,12],[7,13],[7,14],[0,7],[1,7],[2,7],[12,7],[13,7],[14,7],[2,2],[3,3],[12,2],[11,3],[2,12],[3,11],[12,12],[11,11]].forEach(p => sol.push([...p,.85]));
+
+const N = Math.max(lua.length, sol.length);
+const pontos = Array.from({length:N}, (_,i) => ({
+  lua: lua[i] || [...lua[i%lua.length].slice(0,2), 0],
+  sol: sol[(i*7)%N] || [...sol[i%sol.length].slice(0,2), 0],
+  dx: (Math.random()-.5)*9, dy: (Math.random()-.5)*9
+}));
+
+function desenhar(cv, t, espalha){ /* t: 0 = lua, 1 = sol */
+  const c = cv.getContext('2d'), L = cv.width, cel = L*.66/15, ini = (L - cel*15)/2;
+  c.clearRect(0,0,L,L);
+  const mix = (a,b) => Math.round(a+(b-a)*t);
+  c.fillStyle = `rgb(${mix(255,62)},${mix(246,57)},${mix(232,46)})`;
+  c.shadowColor = `rgba(255,238,210,${.7*(1-t)})`; c.shadowBlur = cel*1.6;
+  for(const p of pontos){
+    const x = p.lua[0]+(p.sol[0]-p.lua[0])*t + p.dx*espalha, y = p.lua[1]+(p.sol[1]-p.lua[1])*t + p.dy*espalha;
+    c.globalAlpha = p.lua[2]+(p.sol[2]-p.lua[2])*t;
+    c.fillRect(ini+x*cel, ini+y*cel, cel*.8, cel*.8);
+  }
+  c.globalAlpha = 1;
+}
+
+/* posição t: 0 = escuro (esquerda), 1 = claro (direita). Clique e arrasto usam a mesma pose. */
+const CURSO = 42, REPOUSO = {escuro:55, claro:5};
+const cor = (a,b,t) => `rgb(${a.map((v,i) => Math.round(v+(b[i]-v)*t))})`;
+const suave = p => p<.5 ? 4*p*p*p : 1-Math.pow(-2*p+2,3)/2;
+function pose(k, estica){
+  const t = k.t, st = k.botao.style;
+  k.knob.style.transform = `translateX(${t*CURSO}px) scale(${1+.2*estica},${1-.07*estica})`;
+  st.setProperty('background', cor([5,5,7],[227,226,223],t), 'important');
+  k.knob.style.background = `linear-gradient(180deg,${cor([59,59,68],[253,252,250],t)},${cor([24,24,30],[234,233,229],t)})`;
+  st.setProperty('--luz', cor([111,125,255],[255,174,0],t));
+  st.setProperty('--fio', cor([238,240,255],[255,240,160],t));
+  st.setProperty('--giro', k.giro);
+  desenhar(k.cv, t, Math.sin(Math.PI*Math.max(0,Math.min(1,t)))*.75);
+}
+function animar(k, para, giroFinal){
+  cancelAnimationFrame(k.raf);
+  const de = k.t, g = k.giro, t0 = performance.now(), dur = 700*Math.max(.45,Math.abs(para-de));
+  if(!k.botao.offsetParent){ k.t = para; k.giro = giroFinal; pose(k,0); return; }
+  const passo = agora => {
+    const p = Math.max(0, Math.min(1,(agora-t0)/dur)), e = suave(p);
+    k.t = de+(para-de)*e; k.giro = g+(giroFinal-g)*e;
+    pose(k, Math.sin(Math.PI*p)*Math.abs(para-de));
+    if(p<1) k.raf = requestAnimationFrame(passo);
+  };
+  k.raf = requestAnimationFrame(passo);
+}
+/* o fio de luz sempre dá a volta no mesmo sentido */
+const proximoGiro = (k, d) => { const r = d ? REPOUSO.escuro : REPOUSO.claro; return r + 100*Math.ceil((k.giro-r-.01)/100); };
+
+/* véu que clareia/escurece a página aos poucos, com um furo em volta do botão */
+const veu = document.createElement('div'); veu.className = 'tema-veu'; veu.setAttribute('aria-hidden','true'); document.body.appendChild(veu);
+function velar(paraEscuro, forca, botao){
+  const r = botao.getBoundingClientRect(), furo = `radial-gradient(circle at ${r.x+r.width/2}px ${r.y+r.height/2}px, transparent 40px, #000 220px)`;
+  veu.style.maskImage = veu.style.webkitMaskImage = furo;
+  veu.style.background = paraEscuro ? '#0b1024' : '#f2f3f8';
+  veu.style.opacity = forca;
+}
+function dissolver(){ veu.animate([{opacity:veu.style.opacity||0},{opacity:0}], {duration:550, easing:'ease-out'}); veu.style.opacity = 0; }
+
+let era = escuro();
+const chaves = [...document.querySelectorAll('.tsw')].map(botao => {
+  const cv = botao.querySelector('canvas');
+  cv.width = cv.height = 40 * Math.max(2, Math.ceil(window.devicePixelRatio||1));
+  const k = {botao, cv, knob:botao.querySelector('.tsw-knob'), t:era?0:1, giro:era?REPOUSO.escuro:REPOUSO.claro, raf:0};
+  pose(k,0);
+
+  let inicio = null, arrastou = false;
+  botao.addEventListener('pointerdown', e => {
+    if(e.button) return;
+    cancelAnimationFrame(k.raf); arrastou = false;
+    e.preventDefault(); /* sem anel de foco ao tocar */
+    inicio = {x:e.clientX, curso:CURSO*botao.getBoundingClientRect().width/88, t:escuro()?0:1, giro:proximoGiro(k, escuro())};
+    k.t = inicio.t; k.giro = inicio.giro;
+    botao.setPointerCapture(e.pointerId); botao.classList.add('segurando'); pose(k,.35);
+  });
+  botao.addEventListener('pointermove', e => {
+    if(!inicio) return;
+    const dx = e.clientX-inicio.x;
+    if(!arrastou && Math.abs(dx)<4) return;
+    arrastou = true;
+    k.t = Math.max(0, Math.min(1, inicio.t + dx/inicio.curso));
+    const andou = Math.abs(k.t-inicio.t);
+    k.giro = inicio.giro + 50*andou;
+    pose(k, .3);
+    velar(inicio.t===1, .6*andou, botao);
+  });
+  const soltar = e => {
+    if(!inicio) return;
+    const origem = inicio; inicio = null; botao.classList.remove('segurando');
+    if(!arrastou){ pose(k,0); return; } /* foi só um toque: o clique cuida */
+    const alvo = e.type==='pointercancel' ? origem.t : k.t>.5 ? 1 : 0;
+    if(alvo!==origem.t) toggleTheme();
+    else { animar(k, origem.t, origem.giro); dissolver(); }
+  };
+  botao.addEventListener('pointerup', soltar);
+  botao.addEventListener('pointercancel', soltar);
+  botao.addEventListener('click', () => { if(arrastou){ arrastou = false; return; } toggleTheme(); });
+  return k;
+});
+
+function trocar(){
+  const d = escuro(); if(d===era) return; era = d;
+  const visivel = chaves.find(k => k.botao.offsetParent);
+  if(visivel){ velar(!d, Math.max(.2, .6*(d ? visivel.t : 1-visivel.t)), visivel.botao); dissolver(); }
+  chaves.forEach(k => {
+    k.botao.setAttribute('aria-checked', d);
+    animar(k, d?0:1, proximoGiro(k,d));
+  });
+}
+chaves.forEach(k => k.botao.setAttribute('aria-checked', era));
+new MutationObserver(trocar).observe(raiz, {attributes:true, attributeFilter:['class']});
 })();
 </script>
 <script src="assets/vendor/supabase.js"></script>
