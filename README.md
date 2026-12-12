@@ -90,7 +90,7 @@ Nova sala no mapa (ala leste do pátio, com o Prof. Caio) e página `/essay`:
 1. Crie um projeto; no SQL Editor rode `supabase/schema.sql` e depois `supabase/seed.sql` (`npm run seed` para regerar).
 2. Em *Authentication → URL Configuration*, adicione a URL do site (usada na recuperação de senha).
 3. Preencha `SUPABASE.url` e `SUPABASE.anonKey` em `src/config.js` (a anon key é pública; a proteção é a RLS).
-4. Para virar admin: `update profiles set role='admin' where username='seu_nome';` (painel admin ainda não existe).
+4. Para virar admin: `update profiles set role='admin' where username='seu_nome';` (depois rode `supabase/07-admin.sql` para ativar o painel — veja "Painel administrativo").
 
 ## Login do ENEM Master (`index.html`) — Supabase "Enem-master"
 Tela de login clean (tema claro/escuro, logos em `assets/`): **Entrar com usuário e senha**, **Criar conta** (uma etapa: nome, username e senha, sem e-mail),
@@ -117,7 +117,7 @@ pathfinding, click-to-move, NPCs, objetos interativos; treino, simulado e modo E
 resultado; XP/níveis/moedas/sequência; conquistas; perfil com radar por área e recomendação "ESTUDAR AGORA"; ranking
 semanal/mensal/geral; banco de questões com filtros; backend duplo e schema SQL completo.
 
-**Falta / próximas etapas:** quarto personalizável (tabelas prontas), mais itens na loja, desafio diário, painel admin e importador
+**Falta / próximas etapas:** quarto personalizável (tabelas prontas), mais itens na loja, desafio diário, importador
 de questões, mais conquistas, multiplayer/chat (Supabase Realtime via `presence.js`), banco com questões oficiais
 (com fonte e ano verificados), mais sprites de roupa, testes E2E automatizados, imagens nas questões (Storage).
 
@@ -196,3 +196,24 @@ O `02-online.sql` **não** recria a entrada sem convite: rodá-lo de novo não d
 - **Chat de 1 minuto:** a política de leitura só mostra mensagens com menos de 1 minuto e elas são apagadas do banco (pg_cron a cada 30 s + limpeza a cada mensagem enviada).
 - **Importação automática das questões oficiais:** `auto_import_enem()` (extensões `http` + `pg_cron`) roda a cada 5 min, 2 páginas por vez, lembra onde parou (`import_state`), confere 1x/dia se saiu prova nova (testa 2024 em diante) e registra por que descartou questões. Acompanhe com `select * from import_state order by year desc;`.
 - Alternativas que na API são só imagem agora são importadas (`![](https://…)`) e desenhadas no jogo.
+
+
+## Painel administrativo
+
+1. Rode `supabase/07-admin.sql` no SQL Editor (depois dos outros arquivos).
+2. Garanta que sua conta é admin: `update public.profiles set role = 'admin' where lower(username) = lower('SEU_USUARIO');`
+3. Entre pelo login normal: contas admin abrem o painel por cima do index (não existe `admin.html`). Também há o atalho "Painel administrativo" no menu do app e do jogo.
+
+O painel mostra visão geral (online agora, contas, mundos, atividade diária), usuários (busca, filtros, detalhe, CSV),
+online em tempo quase real, mundos, moderação (denúncias e chat), questões, economia e auditoria.
+Ações: tornar/remover admin, silenciar, expulsar do jogo, excluir mundo, apagar mensagem, resolver denúncia — todas registradas em `admin_audit`.
+Segurança: a página não lê tabelas; só chama funções `admin_*` que recusam quem não é admin no próprio banco.
+Limite: o progresso do ENEM Master que fica só no navegador (localStorage) não aparece, pois não está no banco.
+
+## Suporte (botão nos dois apps + aba no painel)
+1. Rode `supabase/08-suporte.sql` no SQL Editor (depois do `07-admin.sql`; cole o arquivo **inteiro**). Pode rodar de novo sem problema.
+2. **Usuário** (ENEM Master: Perfil → Suporte, ou menu lateral; ENEM World: Tela inicial → Suporte, ou ☰ → Suporte): escolhe uma **mensagem pronta** e envia. Não há campo de texto nem chat aberto. Depois da resposta só pode mandar outra mensagem pronta ("Ainda estou com o problema", "Deu certo, obrigado!" — esta encerra o chamado).
+3. **Administrador** (Painel → Suporte): vê os chamados, lê a conversa, responde com texto livre (até 1000 caracteres, com respostas rápidas), encerra ou reabre. Toda resposta/encerramento entra na Auditoria.
+4. Limites no servidor: 5 chamados abertos por pessoa, sem repetir o mesmo assunto aberto, 20 s entre chamados, no máximo 3 mensagens seguidas sem resposta do suporte.
+5. Para editar as mensagens prontas, veja o comentário no topo do `08-suporte.sql` (tabela `support_templates`).
+

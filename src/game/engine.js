@@ -92,6 +92,8 @@ export class GameEngine {
     this.lastState = '';
     this._ptr = null;
     this._raf = 0;
+    this.frames = 0; // quadros desenhados com sucesso (usado pelo vigia da página do mundo)
+    this._bad = 0;
   }
 
   // ───────────────────────── eventos ─────────────────────────
@@ -134,8 +136,22 @@ export class GameEngine {
       if (!this.running) return;
       const dt = Math.min(0.05, (now - this._last) / 1000);
       this._last = now;
-      this.update(dt);
-      this.render();
+      // Um erro em UM quadro não pode matar o mundo: antes, qualquer exceção aqui parava o loop para sempre
+      // (tela preta com o HUD ainda visível). Agora o quadro é pulado e o loop continua.
+      try {
+        this.update(dt);
+        this.render();
+        this.frames++;
+        this._bad = 0;
+      } catch (err) {
+        this._bad++;
+        if (this._bad <= 3) console.error('[ENEM WORLD] erro no loop do mundo', err);
+        if (this._bad >= 90) { // ~1,5 s seguidos falhando: não adianta insistir; a página decide como se recuperar
+          this.running = false;
+          this.emit('crash', err);
+          return;
+        }
+      }
       this._raf = requestAnimationFrame(loop);
     };
     this._raf = requestAnimationFrame(loop);
@@ -150,6 +166,8 @@ export class GameEngine {
     this.canvas.removeEventListener('pointerdown', this._onDown);
     this.canvas.removeEventListener('pointerup', this._onUp);
     this.canvas.removeEventListener('pointerleave', this._onLeave);
+    // libera já a memória do quadro (no celular, telas de mundo empilhadas pesam: vitrine da tela inicial + mundo)
+    try { this.canvas.width = 0; this.canvas.height = 0; } catch { /* ignora */ }
   }
 
   resize() {

@@ -31,6 +31,49 @@
   const readNext = () => { try { return sessionStorage.getItem(NEXT_KEY); } catch (e) { return null; } };
   const qs = new URLSearchParams(location.search);
   const wantsGame = qs.get('login') === 'game';   // veio do jogo sem sessão
+  const wantsAdmin = qs.get('login') === 'admin'; // veio do painel administrativo sem sessão
+  // O painel não tem página própria: é carregado sob demanda, DENTRO do index, e só para quem é admin.
+  // (A proteção real está no banco — funções admin_* recusam quem não é admin —, não em esconder a URL.)
+  let adminLoading = null;
+  function openAdminPanel() {
+    if (!window.EnemAdmin) {
+      adminLoading = adminLoading || new Promise((res, rej) => {
+        const sc = document.createElement('script'); sc.src = 'admin/admin.js';
+        sc.onload = res; sc.onerror = () => { adminLoading = null; rej(new Error('painel')); };
+        document.head.appendChild(sc);
+      });
+      return adminLoading.then(() => window.EnemAdmin.open(sb)).catch(() => { if (typeof showToast === 'function') showToast('Não foi possível abrir o painel.', 'info'); });
+    }
+    return window.EnemAdmin.open(sb);
+  }
+  window.openAdminPanel = openAdminPanel;
+
+  // Suporte: mensagens prontas + resposta do administrador (support/support.js, banco: supabase/08-suporte.sql)
+  let supportLoading = null;
+  function paintSupportBadge(n) {
+    document.querySelectorAll('[data-support-badge]').forEach((b) => { b.textContent = n > 9 ? '9+' : String(n); b.hidden = !n; });
+  }
+  async function refreshSupportBadge() {
+    if (!session || !sb || !window.EnemSupport) return;
+    paintSupportBadge(await window.EnemSupport.unread(sb));
+  }
+  function loadSupport() {
+    if (window.EnemSupport) return Promise.resolve();
+    supportLoading = supportLoading || new Promise((res, rej) => {
+      const sc = document.createElement('script'); sc.src = 'support/support.js';
+      sc.onload = res; sc.onerror = () => { supportLoading = null; rej(new Error('suporte')); };
+      document.head.appendChild(sc);
+    });
+    return supportLoading;
+  }
+  window.openSupport = function () {
+    if (!session) { pendingView = 'dashboard'; saveNext('dashboard'); showLogin('home'); return; }
+    return loadSupport()
+      .then(() => window.EnemSupport.open({ client: sb, app: 'master', theme: 'auto', onClose: refreshSupportBadge }))
+      .catch(() => { if (typeof showToast === 'function') showToast('Não foi possível abrir o suporte agora.', 'info'); });
+  };
+  // "pontinho" vermelho no botão quando o suporte respondeu (confere ao entrar e a cada 2 min)
+  setInterval(() => { if (!document.hidden) loadSupport().then(refreshSupportBadge).catch(() => {}); }, 120000);
   const bounced = wantsGame && qs.has('r');        // o jogo acabou de nos mandar de volta
   const ACC_KEY = 'enemMaster.hasAccount';          // este navegador já entrou numa conta alguma vez?
   const hasAccount = () => { try { return localStorage.getItem(ACC_KEY) === '1'; } catch (e) { return true; } };
@@ -137,14 +180,14 @@
 
   /* ───────── depois de autenticar ───────── */
   async function loadProfile(user) {
-    let nome = null, username = null;
+    let nome = null, username = null, role = null;
     try {
-      const { data } = await sb.from('profiles').select('nome,username').eq('id', user.id).maybeSingle();
-      if (data) { nome = data.nome; username = data.username; }
+      const { data } = await sb.from('profiles').select('nome,username,role').eq('id', user.id).maybeSingle();
+      if (data) { nome = data.nome; username = data.username; role = data.role; }
     } catch (e) {}
     const meta = user.user_metadata || {};
     nome = nome || meta.nome || meta.full_name || meta.name || username || (user.email || '').split('@')[0] || 'Estudante';
-    return { nome, username };
+    return { nome, username, role };
   }
 
   async function onSignedIn(user, fromEvent) {
@@ -157,10 +200,17 @@
       if (av && prof.username) av.title = 'Perfil · @' + prof.username;
     } catch (e) {}
     if (inRecovery) return;
+    syncAdminLinks(prof.role === 'admin');
+    loadSupport().then(refreshSupportBadge).catch(() => {});
+    if (prof.role === 'admin' && readNext() === 'admin' && !root.classList.contains('active')) {   // vindo do jogo
+      saveNext(null); openAdminPanel(); return;
+    }
     const loginOpen = root.classList.contains('active');
     if (loginOpen || oauthPending) {
       oauthPending = false;
-      const target = pendingView || readNext() || 'dashboard';
+      const isAdmin = prof.role === 'admin';
+      // administradores que entram pelo login normal caem direto no painel
+      const target = pendingView || readNext() || (isAdmin && interactive ? 'admin' : 'dashboard');
       pendingView = null; saveNext(null);
       history.replaceState(null, '', location.pathname);
       if (target === 'game') {
@@ -171,6 +221,12 @@
           return;
         }
         location.href = GAME_URL;
+        return;
+      }
+      if (target === 'admin') {
+        enterApp('dashboard');
+        if (isAdmin) { openAdminPanel(); return; }
+        if (typeof showToast === 'function') showToast('Esta área é só para administradores.', 'info');
         return;
       }
       enterApp(target);
@@ -193,6 +249,7 @@
     });
 
     if (wantsGame) { pendingView = 'game'; saveNext('game'); showLogin(gameLoginScreen()); }
+    else if (wantsAdmin) { pendingView = 'admin'; saveNext('admin'); showLogin('home'); }
 
     const p = new URLSearchParams((location.hash || '').replace(/^#/, '') || location.search);
     const oauthErr = p.get('error_description');
@@ -201,6 +258,26 @@
       showLogin('home');
       showMsg($('#lgMsgHome'), friendly({ message: oauthErr.replace(/\+/g, ' ') }).message);
     }
+  }
+
+  /* ───────── atalho "Painel administrativo" (só aparece para administradores) ───────── */
+  function syncAdminLinks(isAdmin) {
+    document.querySelectorAll('[data-admin-link]').forEach((n) => n.remove());
+    if (!isAdmin) return;
+    document.querySelectorAll('[onclick="authLogout()"]').forEach((btn) => {
+      const a = btn.cloneNode(true);
+      a.removeAttribute('id');
+      a.setAttribute('data-admin-link', '');
+      a.setAttribute('onclick', 'openAdminPanel()');
+      // troca só o texto do rótulo, preservando ícone/estrutura do botão original
+      const walker = document.createTreeWalker(a, NodeFilter.SHOW_TEXT);
+      let n, done = false;
+      while ((n = walker.nextNode())) {
+        if (/\S/.test(n.nodeValue) && !done) { n.nodeValue = n.nodeValue.replace(/\S[\s\S]*\S|\S/, 'Painel administrativo'); done = true; }
+        else if (/\S/.test(n.nodeValue)) n.nodeValue = 'Gerenciar o ENEM Master e o ENEM World';
+      }
+      btn.parentNode.insertBefore(a, btn);
+    });
   }
 
   /* ───────── navegação: o app só abre com sessão ───────── */
@@ -220,7 +297,7 @@
 
   window.authLogout = async function () {
     try { if (sb) await sb.auth.signOut(); } catch (e) {}
-    session = null; inRecovery = false;
+    session = null; inRecovery = false; paintSupportBadge(0);
     enterApp('landing');
     if (typeof showToast === 'function') showToast('Você saiu da conta.', 'info');
   };

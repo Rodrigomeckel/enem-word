@@ -53,19 +53,42 @@ async function render() {
   root.replaceChildren();
   document.title = def.title ? `${def.title} — ENEM WORLD` : 'ENEM WORLD — Estude. Jogue. Evolua.';
 
-  const mod = await def.page();
+  let mod;
+  try { mod = await def.page(); } catch (err) { console.error(err); if (my === token) showError(root, 'Não consegui carregar esta tela. Confira a internet.'); return; }
   if (my !== token) return; // navegação mais nova venceu
   const main = document.createElement('main');
   main.id = 'main';
   main.className = `page page-${def.name || 'x'}`;
   main.tabIndex = -1;
   root.append(main);
-  const cleanup = await mod.mount(main, { query, path });
+  let cleanup;
+  try {
+    cleanup = await mod.mount(main, { query, path });
+  } catch (err) {
+    // antes: a tela ficava "meio montada" (HUD sem mundo = tela preta) sem nenhum aviso
+    console.error(err);
+    document.body.classList.remove('in-world');
+    if (my === token) showError(root, 'Algo deu errado ao abrir esta tela.');
+    return;
+  }
   if (my !== token) { cleanup?.(); return; }
   current = { cleanup };
   if (def.announce !== false) announce(def.title || 'ENEM WORLD');
   if (!def.keepFocus) main.focus({ preventScroll: true });
   window.scrollTo(0, 0);
+}
+
+function showError(root, msg) {
+  const box = document.createElement('div');
+  box.className = 'panel';
+  box.style.cssText = 'max-width:420px;margin:20vh auto 0;padding:24px;text-align:center;display:grid;gap:14px';
+  const p = document.createElement('p'); p.textContent = msg;
+  const again = document.createElement('button'); again.className = 'btn btn-yellow'; again.type = 'button'; again.textContent = '↻ Tentar de novo';
+  again.onclick = () => render();
+  const home = document.createElement('button'); home.className = 'btn btn-ghost'; home.type = 'button'; home.textContent = '🏠 Tela inicial';
+  home.onclick = () => navigate('/');
+  box.append(p, again, home);
+  root.replaceChildren(box);
 }
 
 export function start() {

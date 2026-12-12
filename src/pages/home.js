@@ -1,4 +1,5 @@
 // Tela inicial: o mundo ao fundo + logo + menu principal.
+import { openSupport, supportAvailable } from '../services/support.js';
 import { h } from '../components/dom.js';
 import { createBackdrop } from '../components/backdrop.js';
 import { portrait } from '../components/avatar-view.js';
@@ -23,6 +24,7 @@ export function mount(root) {
     { cls: 'btn-sky', icon: '📚', label: 'Estudar', to: '/bank' },
     { cls: 'btn-orange', icon: '🏆', label: 'Ranking', to: '/ranking', open: true },
     { cls: 'btn-pink', icon: '👤', label: 'Meu personagem', to: '/create' },
+    ...(store.state.user && supportAvailable() ? [{ cls: 'btn-ghost', icon: '🛟', label: 'Suporte', support: true }] : []),
   ];
 
   const soundBtn = h('button', {
@@ -53,7 +55,7 @@ export function mount(root) {
         h('h1', null, h('span', { class: 'logo-a' }, 'ENEM'), h('span', { class: 'logo-b' }, 'WORLD'))),
       h('p', { class: 'tagline' }, APP.tagline),
       h('nav', { class: 'home-menu', 'aria-label': 'Menu principal' },
-        menu.map((m) => h('button', { class: `btn ${m.cls}`, type: 'button', onclick: () => (m.open ? navigate(m.to) : go(m.to)) },
+        menu.map((m) => h('button', { class: `btn ${m.cls}`, type: 'button', onclick: () => (m.support ? openSupport() : m.open ? navigate(m.to) : go(m.to)) },
           h('span', { class: 'emoji', 'aria-hidden': 'true' }, m.icon), m.label))),
     ),
     h('footer', { class: 'home-foot' },

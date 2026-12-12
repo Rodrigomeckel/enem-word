@@ -25,6 +25,9 @@ import { openImportOfficial } from '../components/import-official.js';
 import { openShop } from '../components/shop.js';
 import { openMyWorldModal } from '../components/world-manager.js';
 import { clearWorld } from '../services/world-session.js';
+import { openSupport, supportAvailable, supportUnread } from '../services/support.js';
+
+let recoverTries = 0; // remontagens automáticas seguidas (zera quando o mundo desenha direito)
 
 export function mount(root, { query }) {
   document.body.classList.add('in-world');
@@ -191,7 +194,7 @@ export function mount(root, { query }) {
 
   // ───────── pausa quando há modal/diálogo ─────────
   let dialog = null;
-  const syncPause = () => engine.setPaused(!!document.querySelector('.overlay') || !!dialog);
+  const syncPause = () => engine.setPaused(!!document.querySelector('.overlay, #enemSupportHost') || !!dialog);
   const mo = new MutationObserver(syncPause);
   mo.observe(document.body, { childList: true });
 
@@ -205,6 +208,9 @@ export function mount(root, { query }) {
   }
 
   // ───────── menus ─────────
+  let supportNew = 0; // respostas do suporte ainda não lidas (aparece no item do menu)
+  const refreshSupport = () => { supportUnread().then((n) => { supportNew = n; }); };
+  if (supportAvailable()) refreshSupport();
   function openMenu() {
     const go = (to, m) => () => { m.close(); navigate(to); };
     let m;
@@ -219,7 +225,9 @@ export function mount(root, { query }) {
       ['btn-sky', '📚', 'Banco de questões', () => navigate('/bank')],
       ['btn-mint', '📝', 'Montar simulado', () => openQuizSetup({ mode: 'simulado' })],
       ['btn-pink', '🎨', 'Meu personagem', () => navigate('/create')],
+      ...(store.state.profile?.role === 'admin' && getBackend().kind === 'supabase' ? [['btn-yellow', '📊', 'Painel administrativo', () => { try { sessionStorage.setItem('enemMaster.next', 'admin'); } catch (e) {} location.href = 'index.html'; }]] : []),
       ...(store.state.profile?.role === 'admin' && getBackend().kind === 'supabase' ? [['btn-yellow', '🛠️', 'Importar questões oficiais', () => openImportOfficial()]] : []),
+      ...(supportAvailable() ? [['btn-sky', '🛟', supportNew > 0 ? `Suporte (${supportNew} resposta${supportNew > 1 ? 's' : ''})` : 'Suporte', () => openSupport({ onClose: refreshSupport })]] : []),
       ['btn-ghost', '⚙️', 'Configurações', () => openSettings()],
       ['btn-ghost', '🏠', 'Tela inicial', () => navigate('/')],
       ['btn-red', '🚪', 'Sair da conta', async () => { presence.stop(); await logout(); navigate('/', { replace: true }); }],
@@ -284,6 +292,15 @@ export function mount(root, { query }) {
   if (back) engine.setPlayerPos(back.x, back.y, back.dir);
   engine.start();
   canvas.focus({ preventScroll: true });
+  // Vigia: se o mundo não desenhou nenhum quadro (ou o loop caiu), monta a tela de novo sozinho (até 2 vezes).
+  const recover = () => {
+    if (recoverTries >= 2) { toast('Não consegui abrir o mundo. Recarregue a página (puxe para baixo ou toque em ↻).', 9000, 'bad'); return; }
+    recoverTries++;
+    console.warn('[ENEM WORLD] mundo sem imagem — remontando a tela', recoverTries);
+    navigate('/world');
+  };
+  offs.push(engine.on('crash', recover));
+  const watchdog = setTimeout(() => { if (engine.frames === 0) recover(); else recoverTries = 0; }, 1500);
   if (presence.enabled) {
     presence.start(); loadFriendIds();
     store.set({ inWorld: true }); // dentro de um mundo: aceitar outro convite exige sair antes
@@ -301,6 +318,7 @@ export function mount(root, { query }) {
   if (query.open === 'setup') setTimeout(() => openQuizSetup({ mode: 'enem' }), 350);
 
   return () => {
+    clearTimeout(watchdog);
     document.body.classList.remove('in-world');
     // indo fazer prova/redação: continua "online" (com a atividade) só na lista; qualquer outro destino: sai do mundo
     const next = parseHash().path;
